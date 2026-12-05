@@ -12,6 +12,7 @@ from app.db.database import get_db
 from app.db.schemas import (
     GeneratedWorkoutCreate,
     GeneratedWorkoutResponse,
+    WorkoutEventCreate,
 )
 from app.services.workout_service import WorkoutService
 
@@ -64,11 +65,33 @@ async def generate_workout(
 
     except ValueError as e:
         logger.warning(f"Validation error: {str(e)}")
-        raise HTTPException(status_code=404, detail=str(e))
+        message = str(e)
+        if "No matching template" in message or "not found" in message.lower():
+            raise HTTPException(
+                status_code=404,
+                detail={
+                    "code": "template_not_found",
+                    "message": "No compatible workout template is available.",
+                    "retryable": False,
+                },
+            )
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "generation_rejected",
+                "message": "The requested workout could not be generated safely.",
+                "retryable": True,
+            },
+        )
     except Exception as e:
         logger.error(f"Generation failed: {str(e)}", exc_info=True)
         raise HTTPException(
-            status_code=500, detail="Failed to generate workout"
+            status_code=500,
+            detail={
+                "code": "generation_failed",
+                "message": "Workout generation failed. Please try again.",
+                "retryable": True,
+            },
         )
 
 
@@ -190,6 +213,29 @@ async def get_workout_durations(
         raise HTTPException(
             status_code=500, detail="Failed to fetch durations"
         )
+
+
+@router.post("/{workout_id}/events", status_code=201)
+async def record_workout_event(
+    workout_id: int,
+    request: WorkoutEventCreate,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        service = WorkoutService(db)
+        event = service.record_workout_event(
+            workout_id,
+            request.event_type,
+            request.elapsed_seconds,
+            request.details,
+        )
+        return {"event": event}
+    except ValueError as error:
+        logger.warning("Workout event rejected: %s", error)
+        raise HTTPException(status_code=404, detail="Workout not found")
+    except Exception:
+        logger.exception("Failed to record workout event")
+        raise HTTPException(status_code=500, detail="Failed to record workout event")
 
 
 @router.get("/{workout_id}", response_model=GeneratedWorkoutResponse, status_code=200)

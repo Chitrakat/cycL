@@ -39,7 +39,7 @@ def test_scale_hiit_recovery_is_capped():
     result = scale_hiit(template, 30, "HIIT")
     recovery = [item for item in result["intervals"] if item["zone"] == "recovery"]
     assert recovery
-    assert all(item["power_level"] in {"3/10", "2/10", "1/10"} for item in recovery)
+    assert all(item["target_ftp_percent_max"] <= 65 for item in recovery)
 
 
 def test_scale_zone2_structure():
@@ -51,8 +51,11 @@ def test_scale_zone2_structure():
         "default_cadence_rpm": 85,
     }
     result = scale_zone2(template, 40, "Zone 2")
-    zones = [interval["zone"] for interval in result["intervals"]]
-    assert zones == ["warmup", "main set", "cooldown"]
+    roles = [interval["role"] for interval in result["intervals"]]
+    assert roles[:2] == ["warmup", "warmup"]
+    assert "activation" in roles
+    assert "peak" in roles
+    assert roles[-1] == "cooldown"
     assert abs(result["estimated_seconds"] - (40 * 60)) <= 5
 
 

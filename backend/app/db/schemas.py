@@ -3,32 +3,69 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class WorkoutSegment(BaseModel):
-    """Segment within a workout."""
+    """Canonical generated workout segment."""
 
+    role: str
     zone: str | None = None
-    duration: int  # seconds
-    power_level: float | None = None
-    cadence: int | None = None
-    intensity: str | None = None
+    block_id: str | None = None
+    repetition: int | None = Field(None, gt=0)
+    duration_seconds: int = Field(..., gt=0)
+    rpe: float | None = Field(None, ge=0, le=10)
+    training_zone: str | None = None
+    target_ftp_percent_min: float | None = None
+    target_ftp_percent_max: float | None = None
+    target_watts_min: int | None = Field(None, ge=0)
+    target_watts_max: int | None = Field(None, ge=0)
+    cadence_rpm_min: float | None = Field(None, ge=40, le=140)
+    cadence_rpm_max: float | None = Field(None, ge=40, le=140)
+    cadence_rpm: float | None = None
+    power_level: str | None = None
+    intensity_level: float | None = None
+    power_watts: int | None = Field(None, ge=0)
+    recovery_after_seconds: int | None = Field(None, gt=0)
+    source: dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        """Pydantic config."""
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_legacy_segment(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        normalized = dict(value)
+        normalized.setdefault(
+            "role",
+            normalized.get("zone") or normalized.get("description") or "unknown",
+        )
+        normalized.setdefault("duration_seconds", normalized.get("duration"))
+        cadence = normalized.get("cadence_rpm") or normalized.get("cadence")
+        if cadence not in (None, 0):
+            normalized.setdefault("cadence_rpm_min", cadence)
+            normalized.setdefault("cadence_rpm_max", cadence)
+        return normalized
 
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
-                "zone": "Zone2",
-                "duration": 300,
-                "power_level": 250,
-                "cadence": 90,
-                "intensity": "moderate",
+                "role": "main_set",
+                "block_id": "hiit-1",
+                "repetition": 1,
+                "duration_seconds": 60,
+                "rpe": 8,
+                "training_zone": "VO2max",
+                "target_ftp_percent_min": 105,
+                "target_ftp_percent_max": 115,
+                "target_watts_min": 252,
+                "target_watts_max": 276,
+                "cadence_rpm_min": 90,
+                "cadence_rpm_max": 100,
             }
         }
+    )
 
 
 class PowerByZone(BaseModel):
@@ -89,10 +126,7 @@ class WorkoutTemplateResponse(WorkoutTemplateCreate):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        """Pydantic config."""
-
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class GeneratedWorkoutCreate(BaseModel):
@@ -102,7 +136,9 @@ class GeneratedWorkoutCreate(BaseModel):
     duration_minutes: int = Field(..., description="Requested duration in minutes")
     ftp: int = Field(..., gt=0, le=500)  # User's FTP in watts
     fitness_level: str = Field("intermediate", pattern="^(beginner|intermediate|advanced)$")
-    scaling_type: str | None = None
+    scaling_type: str | None = Field(
+        None, pattern="^(easy|medium|hard)$", description="Requested workout difficulty"
+    )
     user_id: str | None = None
 
     @field_validator("ftp")
@@ -129,21 +165,31 @@ class GeneratedWorkoutResponse(BaseModel):
     id: int
     user_id: str | None
     template_id: int
+    template_version: int | None = None
+    generation_version: str | None = None
+    schema_version: int | None = None
     workout_type: str
     duration_minutes: int
     ftp: int
     fitness_level: str
     scaling_type: str | None
     power_profile: list[float]
-    segments: list[dict[str, Any]]
+    segments: list[WorkoutSegment]
     workout_metadata: dict[str, Any] | None
     created_at: datetime
     generated_at: datetime
 
-    class Config:
-        """Pydantic config."""
+    model_config = ConfigDict(from_attributes=True)
 
-        from_attributes = True
+
+class WorkoutEventCreate(BaseModel):
+    """Structured workout lifecycle or feedback event."""
+
+    event_type: Literal[
+        "pause", "resume", "skip", "complete", "abandon", "feedback"
+    ]
+    elapsed_seconds: int = Field(..., ge=0)
+    details: dict[str, Any] = Field(default_factory=dict)
 
 
 class TemplateListResponse(BaseModel):

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import declarative_base
 
 from app.db.database import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class WorkoutTemplate(Base):
@@ -26,8 +30,8 @@ class WorkoutTemplate(Base):
     structure = Column(JSON, nullable=False)  # Workout segments
     scaling_factors = Column(JSON, nullable=True)  # Scaling config for HIIT, Zone2, etc.
     version = Column(Integer, default=1, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     def __repr__(self) -> str:
         """String representation."""
@@ -50,8 +54,8 @@ class GeneratedWorkout(Base):
     power_profile = Column(JSON, nullable=False)  # Personalized power levels
     segments = Column(JSON, nullable=False)  # Workout segments with power/cadence/intensity
     workout_metadata = Column(JSON, nullable=True)  # Additional workout info
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    generated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    generated_at = Column(DateTime, default=utc_now, nullable=False)
 
     def __repr__(self) -> str:
         """String representation."""

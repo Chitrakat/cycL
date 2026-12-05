@@ -1,33 +1,18 @@
 from __future__ import annotations
 
-from datetime import datetime
-from uuid import uuid4
+from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from generators.personalizer import personalize
-from generators.scaler import (
-    scale_cadence,
-    scale_hiit,
-    scale_power,
-    scale_sweetspot,
-    scale_vo2max,
-    scale_zone2,
-)
+from generators.planner import GENERATION_VERSION, SUPPORTED_TYPES, plan_workout
 from generators.template_manager import get_template
-from generators.validator import clamp_warmup_intensity, validate_generated
+from generators.validator import validate_generated
 
 
 class WorkoutGenerator:
     def __init__(self, template_path: str | None = None) -> None:
         self._template_path = template_path
-        self._scalers = {
-            "HIIT": scale_hiit,
-            "Zone 2": scale_zone2,
-            "Sweet Spot": scale_sweetspot,
-            "VO2max": scale_vo2max,
-            "Power": scale_power,
-            "Cadence": scale_cadence,
-        }
 
     def generate(
         self,
@@ -35,11 +20,21 @@ class WorkoutGenerator:
         workout_type: str,
         user_ftp: int | None = None,
         fitness_level: str = "intermediate",
-        strict: bool = False,
+        strict: bool = True,
+        difficulty: str | None = None,
     ) -> dict[str, Any]:
-        template = get_template(workout_type, duration, path=self._template_path or "data/templates/workout_templates.json")
+        template = get_template(
+            workout_type,
+            duration,
+            path=self._template_path or "data/templates/workout_templates.json",
+        )
         if not template:
-            raise ValueError(f"No template for {workout_type}")
+            raise ValueError(f"No template for {workout_type} and {duration} minutes")
+        if template.get("extrapolated_from_minutes") is not None:
+            raise ValueError(
+                f"No exact template for {workout_type} and {duration} minutes; "
+                f"closest is {template['extrapolated_from_minutes']} minutes"
+            )
 
         return self.generate_from_template(
             template=template,
@@ -47,7 +42,7 @@ class WorkoutGenerator:
             workout_type=workout_type,
             user_ftp=user_ftp,
             fitness_level=fitness_level,
-            template_id=None,
+            difficulty=difficulty,
             strict=strict,
         )
 
@@ -60,34 +55,52 @@ class WorkoutGenerator:
         fitness_level: str = "intermediate",
         template_id: int | None = None,
         strict: bool = True,
+        difficulty: str | None = None,
     ) -> dict[str, Any]:
-        scaler = self._scalers.get(workout_type)
-        if not scaler:
-            raise ValueError(f"No scaler for {workout_type}")
+        if workout_type not in SUPPORTED_TYPES:
+            raise ValueError(f"No planner for {workout_type}")
+        if fitness_level not in {"beginner", "intermediate", "advanced"}:
+            raise ValueError(f"Unsupported fitness level: {fitness_level}")
 
-        scaled = scaler(template, duration, workout_type)
-        intervals = personalize(scaled["intervals"], user_ftp, fitness_level)
-        _reconcile_total_duration(intervals, duration * 60)
-        intervals = clamp_warmup_intensity(intervals)
+        planner_level = _planner_level(fitness_level, difficulty)
+        planned = plan_workout(template, duration, workout_type, planner_level)
+        intervals = personalize(planned["intervals"], user_ftp, fitness_level)
+        template_version = int(template.get("template_version", template.get("version", 1)))
+        source_ids = template.get("source_workout_ids", [])
+        source_confidence = template.get("source_confidence", 0.85)
         for interval in intervals:
-            if "power_watts" not in interval:
-                interval["power_watts"] = None
-            if "intensity_level" not in interval:
-                interval["intensity_level"] = _parse_intensity(interval.get("power_level", ""))
+            interval.setdefault("source", {})
+            interval["source"].update(
+                {
+                    "template_id": template_id,
+                    "template_version": template_version,
+                    "source_workout_ids": source_ids,
+                    "confidence": source_confidence,
+                    "parser_version": template.get("parser_version"),
+                }
+            )
 
-        actual_seconds = sum(int(item.get("duration_seconds", 0)) for item in intervals)
-        generated_id = f"generated-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
-        workout = {
+        actual_seconds = sum(int(item["duration_seconds"]) for item in intervals)
+        estimated_load = _estimate_training_load(intervals, user_ftp)
+        generated_at = datetime.now(timezone.utc)
+        workout: dict[str, Any] = {
             "workout_id": str(uuid4()),
             "template_id": template_id,
-            "video_id": generated_id,
+            "template_version": template_version,
+            "generation_version": GENERATION_VERSION,
+            "schema_version": 5,
+            "video_id": f"generated-{generated_at:%Y%m%d%H%M%S}",
             "title": f"Generated {workout_type} {duration}min",
             "url": "",
             "workout_type": workout_type,
             "duration_minutes": duration,
             "target_duration_seconds": duration * 60,
             "actual_duration_seconds": actual_seconds,
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "estimated_training_load": estimated_load,
+            "fitness_level": fitness_level,
+            "difficulty": difficulty or _difficulty_name(fitness_level),
+            "ftp": user_ftp,
+            "generated_at": generated_at.isoformat(),
             "intervals": intervals,
         }
 
@@ -99,48 +112,43 @@ class WorkoutGenerator:
         return workout
 
 
-def _parse_intensity(value: str) -> float | None:
-    if not value:
+def _estimate_training_load(
+    intervals: list[dict[str, Any]], user_ftp: int | None
+) -> float | None:
+    if not user_ftp:
         return None
-    token = value.split("/")[0].strip() if "/" in value else value.strip()
-    try:
-        return float(token)
-    except ValueError:
-        return None
+    weighted = sum(
+        (
+            (
+                float(interval.get("target_watts_min", 0))
+                + float(interval.get("target_watts_max", 0))
+            )
+            / 2
+        )
+        ** 2
+        * int(interval.get("duration_seconds", 0))
+        for interval in intervals
+    )
+    duration = sum(int(interval.get("duration_seconds", 0)) for interval in intervals)
+    if not duration or weighted <= 0:
+        return 0.0
+    normalized_power = (weighted / duration) ** 0.5
+    intensity_factor = normalized_power / user_ftp
+    return round((duration / 3600) * intensity_factor**2 * 100, 1)
 
 
-def _reconcile_total_duration(intervals: list[dict[str, Any]], target_seconds: int) -> None:
-    current = sum(int(item.get("duration_seconds", 0)) for item in intervals)
-    delta = target_seconds - current
-    if delta == 0:
-        return
+def _planner_level(fitness_level: str, difficulty: str | None) -> str:
+    if difficulty is None:
+        return fitness_level
+    levels = {"easy": "beginner", "medium": "intermediate", "hard": "advanced"}
+    if difficulty not in levels:
+        raise ValueError(f"Unsupported difficulty: {difficulty}")
+    return levels[difficulty]
 
-    for zones in ({"cooldown"}, {"recovery"}, {"main set", "work"}, {"warmup"}):
-        if delta == 0:
-            break
-        for interval in intervals:
-            zone = str(interval.get("zone", "")).lower()
-            if zone not in zones:
-                continue
 
-            value = int(interval.get("duration_seconds", 0))
-            if value <= 0:
-                continue
-
-            if delta > 0:
-                step = min(delta, max(1, value // 4))
-                interval["duration_seconds"] = value + step
-                delta -= step
-            else:
-                reducible = max(0, value - 1)
-                if reducible <= 0:
-                    continue
-                step = min(abs(delta), max(1, value // 4), reducible)
-                interval["duration_seconds"] = value - step
-                delta += step
-
-    if delta != 0 and intervals:
-        # Final tiny correction on cooldown to hit the exact target.
-        interval = intervals[-1]
-        value = int(interval.get("duration_seconds", 0))
-        interval["duration_seconds"] = max(1, value + delta)
+def _difficulty_name(fitness_level: str) -> str:
+    return {
+        "beginner": "easy",
+        "intermediate": "medium",
+        "advanced": "hard",
+    }[fitness_level]

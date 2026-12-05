@@ -3,18 +3,21 @@ from __future__ import annotations
 from generators.personalizer import personalize
 
 
-def test_personalize_beginner_adjustment():
+def test_personalize_uses_explicit_ftp_range_without_reducing_ftp():
     intervals = [
         {
             "duration_seconds": 60,
-            "power_level": "8/10",
+            "target_ftp_percent_min": 100,
+            "target_ftp_percent_max": 110,
             "cadence_rpm": 90,
-            "zone": "recovery",
+            "role": "main_set",
         }
     ]
-    result = personalize(intervals, user_ftp=200, fitness_level="beginner")
-    assert result[0]["power_watts"] == 144
-    assert result[0]["duration_seconds"] == 72
+    beginner = personalize([dict(intervals[0])], user_ftp=200, fitness_level="beginner")[0]
+    advanced = personalize([dict(intervals[0])], user_ftp=200, fitness_level="advanced")[0]
+    assert beginner["target_watts_min"] == advanced["target_watts_min"] == 200
+    assert beginner["target_watts_max"] == advanced["target_watts_max"] == 220
+    assert beginner["duration_seconds"] == advanced["duration_seconds"] == 60
 
 
 def test_warmup_intensity_is_clamped_for_all_fitness_levels():

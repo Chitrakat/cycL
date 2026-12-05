@@ -2,48 +2,69 @@ from __future__ import annotations
 
 from typing import Any
 
-FITNESS_ADJUSTMENTS = {
-    "beginner": {"power": 0.9, "rest": 1.2},
-    "intermediate": {"power": 1.0, "rest": 1.0},
-    "advanced": {"power": 1.05, "rest": 0.85},
-}
-
 
 def personalize(
     intervals: list[dict[str, Any]], user_ftp: int | None, fitness_level: str
 ) -> list[dict[str, Any]]:
-    adjustments = FITNESS_ADJUSTMENTS.get(fitness_level, FITNESS_ADJUSTMENTS["intermediate"])
+    del fitness_level
+    if user_ftp is None:
+        return intervals
+    if not 50 <= user_ftp <= 500:
+        raise ValueError("FTP must be between 50 and 500 watts")
 
     for interval in intervals:
-        zone = str(interval.get("zone", "")).lower()
-        is_warmup = zone == "warmup"
-        power_adjustment = 1.0 if is_warmup else adjustments["power"]
+        role = str(interval.get("role") or interval.get("zone") or "").lower()
+        minimum = _number(interval.get("target_ftp_percent_min"))
+        maximum = _number(interval.get("target_ftp_percent_max"))
+        if minimum is None or maximum is None or minimum > maximum:
+            rpe = _number(interval.get("rpe")) or _legacy_intensity(
+                interval.get("power_level")
+            )
+            minimum = _rpe_to_ftp(rpe, role)
+            maximum = minimum + 5
+        if role in {"warmup", "activation"}:
+            minimum = min(minimum, 70)
+            maximum = min(maximum, 75)
+            interval["intensity_level"] = min(
+                4.0, _number(interval.get("intensity_level")) or 3.0
+            )
+            interval["power_level"] = f"{round(interval['intensity_level'])}/10"
 
-        power_level = interval.get("power_level", "")
-        if user_ftp and power_level and "/" in power_level:
-            power = int(power_level.split("/")[0])
-            watts = int(round((power / 10) * user_ftp * power_adjustment))
-            interval["power_watts"] = watts
-        elif user_ftp:
-            interval["power_watts"] = int(round(user_ftp * 0.6 * power_adjustment))
-
-        if is_warmup:
-            intensity = interval.get("intensity_level")
-            if not isinstance(intensity, (int, float)):
-                if isinstance(power_level, str) and power_level:
-                    token = power_level.split("/")[0].strip() if "/" in power_level else power_level.strip()
-                    try:
-                        intensity = float(token)
-                    except ValueError:
-                        intensity = 2.0
-                else:
-                    intensity = 2.0
-            clamped = max(1.0, min(4.0, float(intensity)))
-            interval["intensity_level"] = clamped
-            interval["power_level"] = f"{int(round(clamped))}/10"
-
-        if zone == "recovery":
-            duration = int(interval.get("duration_seconds", 0))
-            interval["duration_seconds"] = int(round(duration * adjustments["rest"]))
-
+        interval["target_ftp_percent_min"] = round(minimum, 1)
+        interval["target_ftp_percent_max"] = round(maximum, 1)
+        interval["target_watts_min"] = int(round(user_ftp * minimum / 100))
+        interval["target_watts_max"] = int(round(user_ftp * maximum / 100))
+        interval["power_watts"] = round(
+            (interval["target_watts_min"] + interval["target_watts_max"]) / 2
+        )
+        interval["ftp_watts"] = user_ftp
+        interval["power_source"] = interval.get("power_source", "inferred_policy")
     return intervals
+
+
+def _legacy_intensity(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return max(1.0, min(10.0, float(value)))
+    if not isinstance(value, str) or not value:
+        return 4.0
+    try:
+        return max(1.0, min(10.0, float(value.split("/", 1)[0])))
+    except ValueError:
+        return 4.0
+
+
+def _rpe_to_ftp(value: float, role: Any) -> float:
+    role_name = str(role or "").lower()
+    if role_name in {"warmup", "recovery", "cooldown"}:
+        return min(70.0, max(35.0, value * 9.0))
+    return max(50.0, min(150.0, value * 13.0))
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if result == result else None

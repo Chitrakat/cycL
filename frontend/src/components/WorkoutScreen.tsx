@@ -1,6 +1,6 @@
 import { Pause, Play, SkipForward } from "lucide-react";
 import { useMemo } from "react";
-import { parseZoneFromPower, themeByZoneColor, zoneColorFromLevel } from "../lib/zone";
+import { themeByZoneColor, zoneColorFromLevel } from "../lib/zone";
 import type { WorkoutSession } from "../types";
 import { WorkoutOrb } from "./WorkoutOrb";
 
@@ -10,6 +10,8 @@ interface WorkoutScreenProps {
   paused: boolean;
   onSkipZone: (secondsToSkip: number) => void;
   onTogglePause: () => void;
+  eventError: string | null;
+  onFeedback: (rating: "too_easy" | "right" | "too_hard") => void;
 }
 
 function toClock(seconds: number) {
@@ -18,95 +20,163 @@ function toClock(seconds: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onTogglePause }: WorkoutScreenProps) {
+function phaseName(role: string) {
+  return role.replaceAll("_", " ");
+}
+
+function rangeLabel(min: number | null, max: number | null, unit: string) {
+  if (min === null || max === null) return "Unavailable";
+  return min === max ? `${min} ${unit}` : `${min}–${max} ${unit}`;
+}
+
+export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onTogglePause, eventError, onFeedback }: WorkoutScreenProps) {
   const stats = useMemo(() => {
     if (!session) {
       return {
-        zone: 4,
-        nextZone: 5,
-        zoneRemaining: 30,
-        workoutRemaining: 30 * 60,
-        rpm: 75,
+        zone: null,
+        phase: null,
+        trainingZone: null,
+        rpe: null,
+        nextPhase: null,
+        zoneRemaining: 0,
+        workoutRemaining: 0,
+        cadenceMin: null,
+        cadenceMax: null,
+        wattsMin: null,
+        wattsMax: null,
+        ftpPercentMin: null,
+        ftpPercentMax: null,
+        confidence: null,
+        inferred: null,
+        repetition: null,
       };
     }
 
     const totalSeconds = Math.max(1, session.durationMinutes * 60);
     const workoutElapsed = Math.min(elapsedSeconds, totalSeconds);
+    let cursor = 0;
+    let currentIndex = 0;
 
-    if (session.segments.length) {
-      let cursor = 0;
-      let currentIndex = 0;
-
-      for (let i = 0; i < session.segments.length; i += 1) {
-        const segmentEnd = cursor + session.segments[i].durationSeconds;
-        if (workoutElapsed < segmentEnd) {
-          currentIndex = i;
-          break;
-        }
-        cursor = segmentEnd;
-        currentIndex = Math.min(i + 1, session.segments.length - 1);
+    for (let i = 0; i < session.segments.length; i += 1) {
+      const segmentEnd = cursor + session.segments[i].durationSeconds;
+      if (workoutElapsed < segmentEnd) {
+        currentIndex = i;
+        break;
       }
-
-      const current = session.segments[currentIndex];
-      const next = session.segments[Math.min(currentIndex + 1, session.segments.length - 1)];
-      const segmentElapsed = Math.max(0, workoutElapsed - cursor);
-      const zoneRemaining = Math.max(0, current.durationSeconds - segmentElapsed);
-      const workoutRemaining = Math.max(0, totalSeconds - workoutElapsed);
-
-      return {
-        zone: current.zone,
-        nextZone: next.zone,
-        zoneRemaining,
-        workoutRemaining,
-        rpm: current.rpm,
-      };
+      cursor = segmentEnd;
+      currentIndex = Math.min(i + 1, session.segments.length - 1);
     }
 
-    const index = Math.min(Math.floor(elapsedSeconds / 8), session.powerProfile.length - 1);
-    const currentZone = parseZoneFromPower(session.powerProfile[index]);
-    const nextZone = parseZoneFromPower(session.powerProfile[Math.min(index + 1, session.powerProfile.length - 1)]);
-    const workoutRemaining = Math.max(0, session.durationMinutes * 60 - elapsedSeconds);
-    const rpm = 62 + currentZone * 6;
+    const current = session.segments[currentIndex];
+    const next = session.segments[Math.min(currentIndex + 1, session.segments.length - 1)];
+    const segmentElapsed = Math.max(0, workoutElapsed - cursor);
+    const zoneRemaining =
+      workoutElapsed >= totalSeconds
+        ? 0
+        : Math.max(0, current.durationSeconds - segmentElapsed);
 
     return {
-      zone: currentZone,
-      nextZone,
-      zoneRemaining: Math.max(0, 8 - (elapsedSeconds % 8)),
-      workoutRemaining,
-      rpm,
+      zone: current.displayZone,
+      phase: current.role,
+      trainingZone: current.trainingZone,
+      rpe: current.rpe,
+      nextPhase: currentIndex === session.segments.length - 1 ? null : next.role,
+      zoneRemaining,
+      workoutRemaining: Math.max(0, totalSeconds - workoutElapsed),
+      cadenceMin: current.cadenceRpmMin,
+      cadenceMax: current.cadenceRpmMax,
+      wattsMin: current.targetWattsMin,
+      wattsMax: current.targetWattsMax,
+      ftpPercentMin: current.targetFtpPercentMin,
+      ftpPercentMax: current.targetFtpPercentMax,
+      confidence: current.confidence,
+      inferred: current.inferred,
+      repetition: current.repetition,
     };
   }, [elapsedSeconds, session]);
 
+  if (!session) {
+    return (
+      <div className="rounded-2xl bg-black p-6 text-center text-cy-muted">
+        Generate a workout before starting a live session.
+      </div>
+    );
+  }
+
   const workoutComplete = stats.workoutRemaining === 0;
 
-  const zoneColor = zoneColorFromLevel(stats.zone);
+  const zoneColor = zoneColorFromLevel(stats.zone ?? 1);
   const theme = themeByZoneColor(zoneColor);
+  const cadence = stats.cadenceMin === null || stats.cadenceMax === null
+    ? null
+    : Math.round((stats.cadenceMin + stats.cadenceMax) / 2);
 
   return (
     <div className="rounded-2xl bg-black p-4 lg:p-6">
+      {eventError ? (
+        <div role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">
+          {eventError}
+        </div>
+      ) : null}
       {workoutComplete ? (
-        <div className="mb-4 rounded-2xl border border-cy-orange/30 bg-cy-orange/10 px-4 py-3 text-center text-lg font-medium text-cy-orange">
-          Workout complete. Nice work.
+        <div className="mb-4 rounded-2xl border border-cy-orange/30 bg-cy-orange/10 px-4 py-3 text-center">
+          <p className="text-lg font-medium text-cy-orange">Workout complete. Nice work.</p>
+          <p className="mt-2 text-sm text-cy-muted">How did the difficulty feel?</p>
+          <div className="mt-2 flex justify-center gap-2">
+            {([
+              ["too_easy", "Too easy"],
+              ["right", "Just right"],
+              ["too_hard", "Too hard"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onFeedback(value)}
+                className="rounded-full border border-cy-orange/40 px-3 py-2 text-sm text-cy-orange"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:items-start">
         <div>
           <div className={`mx-auto w-[230px] rounded-xl border border-white/10 bg-black py-2 text-center text-sm tracking-[0.2em] text-cy-muted ${theme.glowClass}`}>
-            NEXT ZONE: {stats.nextZone}
+            NEXT: {stats.nextPhase ? phaseName(stats.nextPhase) : "FINISH"}
           </div>
 
-          <WorkoutOrb zone={stats.zone} zoneColor={zoneColor} rpm={stats.rpm} paused={paused} />
+          {stats.zone !== null && cadence !== null ? (
+            <WorkoutOrb zone={stats.zone} zoneColor={zoneColor} rpm={cadence} paused={paused} />
+          ) : (
+            <div className="mx-auto mt-4 flex h-56 w-56 items-center justify-center rounded-full border border-white/10 bg-white/5 p-6 text-center text-sm text-cy-muted">
+              {stats.phase ? phaseName(stats.phase) : "Target unavailable"}
+            </div>
+          )}
         </div>
 
         <div className="space-y-4">
           <div className="rounded-xl bg-cy-surface p-3">
             <div className="rounded-xl bg-cy-card p-4 text-center">
+              <p className="mb-3 text-lg font-bold uppercase tracking-[0.16em] text-cy-orange">
+                {stats.phase ? phaseName(stats.phase) : "Current phase"}
+                {stats.repetition ? ` · Rep ${stats.repetition}` : ""}
+              </p>
               <p className="text-6xl font-bold text-cy-text">{toClock(stats.zoneRemaining)}</p>
-              <p className="mt-1 text-sm tracking-[0.2em] text-cy-muted">TIME IN ZONE</p>
+              <p className="mt-1 text-sm tracking-[0.2em] text-cy-muted">TIME IN PHASE</p>
               <p className="mt-4 text-4xl text-cy-text">{toClock(stats.workoutRemaining)}</p>
               <p className="text-sm tracking-[0.2em] text-cy-muted">TIME REMAINING</p>
-              <p className="mt-5 text-3xl font-bold" style={{ color: theme.core }}>RPM {stats.rpm}</p>
+              <div className="mt-5 grid grid-cols-2 gap-2 text-left">
+                <Target label="Target watts" value={rangeLabel(stats.wattsMin, stats.wattsMax, "W")} themeColor={theme.core} />
+                <Target label="Cadence" value={rangeLabel(stats.cadenceMin, stats.cadenceMax, "rpm")} />
+                <Target label="FTP target" value={rangeLabel(stats.ftpPercentMin, stats.ftpPercentMax, "%")} />
+                <Target label="RPE / zone" value={`${stats.rpe ?? "Unavailable"}${stats.trainingZone ? ` · ${stats.trainingZone}` : ""}`} />
+                <Target
+                  label="Target confidence"
+                  value={stats.confidence === null ? "Unavailable" : `${Math.round(stats.confidence * 100)}%${stats.inferred ? " inferred" : ""}`}
+                />
+              </div>
             </div>
           </div>
 
@@ -132,6 +202,25 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Target({
+  label,
+  value,
+  themeColor,
+}: {
+  label: string;
+  value: string;
+  themeColor?: string;
+}) {
+  return (
+    <div className="rounded-lg bg-black/25 p-3">
+      <p className="text-xs uppercase tracking-[0.12em] text-cy-muted">{label}</p>
+      <p className="mt-1 text-lg font-bold text-cy-text" style={themeColor ? { color: themeColor } : undefined}>
+        {value}
+      </p>
     </div>
   );
 }

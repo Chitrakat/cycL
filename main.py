@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
-from cycling_workout_extractor.classifier import classify_workout_type
+from cycling_workout_extractor.classifier import classify_workout_type_details
 from cycling_workout_extractor.config import load_config, setup_logging
 from cycling_workout_extractor.exporter import (
     ensure_output_dirs,
@@ -19,6 +19,9 @@ from cycling_workout_extractor.extractor import (
     fetch_video_metadata,
 )
 from cycling_workout_extractor.parser import (
+    PARSER_VERSION,
+    analyze_timeline,
+    merge_timeline_events,
     parse_description_timestamps,
     parse_transcript_intervals,
 )
@@ -85,25 +88,40 @@ def main() -> int:
             intervals = parse_description_timestamps(
                 description, metadata["duration_seconds"]
             )
-            if not intervals:
-                intervals = parse_transcript_intervals(
-                    video_id, metadata["duration_seconds"]
-                )
+            transcript_intervals = parse_transcript_intervals(
+                video_id, metadata["duration_seconds"]
+            )
+            intervals = merge_timeline_events(intervals, transcript_intervals)
+            timeline_metadata = analyze_timeline(
+                intervals, metadata["duration_seconds"]
+            )
 
-            workout_type = classify_workout_type(
+            classification = classify_workout_type_details(
                 title,
                 description,
                 config["classification"]["keywords"],
                 config["classification"]["priority"],
             )
+            workout_type = classification["workout_type"]
 
             record = {
                 "video_id": video_id,
                 "title": title,
                 "url": metadata["url"],
                 "workout_type": workout_type,
+                "classification_confidence": classification[
+                    "classification_confidence"
+                ],
                 "duration_minutes": metadata["duration_minutes"],
                 "intervals": intervals,
+                "timeline_metadata": timeline_metadata,
+                "provenance": {
+                    "source": "youtube",
+                    "source_text": description,
+                    "parser_version": PARSER_VERSION,
+                },
+                "parser_version": PARSER_VERSION,
+                "source_text": description,
             }
 
             is_valid, reasons = validate_workout(record)
@@ -121,6 +139,9 @@ def main() -> int:
                     "title": title,
                     "url": metadata["url"],
                     "workout_type": workout_type,
+                    "classification_confidence": classification[
+                        "classification_confidence"
+                    ],
                     "duration_minutes": metadata["duration_minutes"],
                     "intervals_count": len(intervals),
                     "status": status,

@@ -15,10 +15,14 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from generators.pattern_analyzer import analyze_patterns, save_templates  # noqa: E402
+from generators.pattern_analyzer import (  # noqa: E402
+    analyze_patterns,
+    mirror_workouts_to_processed,
+    save_templates,
+)
 
 OLD_PATH = ROOT / "data" / "templates" / "workout_templates.json"
-NEW_PATH = ROOT / "data" / "templates" / "workout_templates_v2.json"
+NEW_PATH = OLD_PATH
 PROCESSED_GLOB = str(ROOT / "data" / "processed" / "*.json")
 
 
@@ -40,6 +44,10 @@ def main() -> int:
     with open(OLD_PATH, "r", encoding="utf-8") as handle:
         old_payload = json.load(handle)
 
+    mirror_workouts_to_processed(
+        workouts_dir=str(ROOT / "workouts"),
+        processed_dir=str(ROOT / "data" / "processed"),
+    )
     new_payload = analyze_patterns(processed_glob=PROCESSED_GLOB)
     save_templates(new_payload, str(NEW_PATH))
 

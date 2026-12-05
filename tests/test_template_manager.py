@@ -4,9 +4,10 @@ import json
 import os
 
 from generators.template_manager import get_template, load_templates
+from generators.pattern_analyzer import analyze_patterns, save_templates
 
 
-def test_load_templates_creates_file(tmp_path, monkeypatch):
+def test_load_templates_reads_explicitly_built_file(tmp_path, monkeypatch):
     template_path = tmp_path / "workout_templates.json"
     processed_dir = tmp_path / "processed"
     processed_dir.mkdir()
@@ -40,8 +41,24 @@ def test_load_templates_creates_file(tmp_path, monkeypatch):
         str(template_path),
     )
 
+    save_templates(
+        analyze_patterns(processed_glob=str(processed_dir / "*.json")),
+        str(template_path),
+    )
     payload = load_templates(str(template_path))
     assert payload["templates"]["HIIT"]
 
     template = get_template("HIIT", 30, str(template_path))
     assert template is not None
+
+
+def test_load_templates_rejects_stale_runtime_artifact(tmp_path):
+    template_path = tmp_path / "workout_templates.json"
+    template_path.write_text('{"metadata":{"template_version":1}}', encoding="utf-8")
+
+    try:
+        load_templates(str(template_path))
+    except ValueError as error:
+        assert "Stale template artifact" in str(error)
+    else:
+        raise AssertionError("stale template artifact was accepted")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ if str(src_path) not in sys.path:
     sys.path.insert(0, str(src_path))
 
 from generators.workout_generator import WorkoutGenerator
+from generators.pattern_analyzer import TEMPLATE_VERSION
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,8 @@ class WorkoutService:
         # Get template from database, preferring an explicit template_id.
         if template_id is not None:
             template = self.db.query(WorkoutTemplate).filter(
-                WorkoutTemplate.id == template_id
+                WorkoutTemplate.id == template_id,
+                WorkoutTemplate.version == TEMPLATE_VERSION,
             ).first()
         else:
             if workout_type is None or duration_minutes is None:
@@ -108,6 +110,7 @@ class WorkoutService:
             template = self.db.query(WorkoutTemplate).filter(
                 WorkoutTemplate.workout_type == workout_type,
                 WorkoutTemplate.duration_minutes == duration_minutes,
+                WorkoutTemplate.version == TEMPLATE_VERSION,
             ).first()
 
         if not template:
@@ -118,10 +121,14 @@ class WorkoutService:
 
         if duration_minutes is not None and template.duration_minutes != duration_minutes:
             logger.warning(
-                "Requested duration %sm differs from template %s duration %sm. Using closest template fallback.",
+                "Requested duration %sm differs from template %s duration %sm",
                 duration_minutes,
                 template.id,
                 template.duration_minutes,
+            )
+            raise ValueError(
+                f"Template {template.id} is for {template.duration_minutes} minutes, "
+                f"not {duration_minutes} minutes"
             )
 
         logger.debug(f"Found template: {template.name} (ID: {template.id})")
@@ -140,6 +147,7 @@ class WorkoutService:
                 fitness_level=fitness_level,
                 template_id=template.id,
                 strict=True,
+                difficulty=scaling_type,
             )
 
             logger.info(f"Workout generated successfully")
@@ -166,6 +174,15 @@ class WorkoutService:
 
             # Extract segments (intervals with metadata)
             segments = generated_data.get("intervals", [])
+            invalid_segments = [
+                index
+                for index, segment in enumerate(segments, start=1)
+                if int(segment.get("duration_seconds", 0) or 0) <= 0
+            ]
+            if invalid_segments:
+                reason = f"Non-positive duration in segments: {invalid_segments}"
+                logger.error(reason)
+                raise ValueError(reason)
 
             # Save to database
             db_workout = GeneratedWorkout(
@@ -182,11 +199,16 @@ class WorkoutService:
                     "validation": generated_data.get("validation"),
                     "title": generated_data.get("title"),
                     "template_id": template.id,
+                    "template_version": generated_data.get("template_version"),
+                    "generation_version": generated_data.get("generation_version"),
+                    "schema_version": generated_data.get("schema_version"),
                     "target_duration_seconds": generated_data.get("target_duration_seconds"),
                     "actual_duration_seconds": generated_data.get("actual_duration_seconds"),
+                    "estimated_training_load": generated_data.get("estimated_training_load"),
+                    "difficulty": generated_data.get("difficulty"),
                 },
-                created_at=datetime.utcnow(),
-                generated_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                generated_at=datetime.now(timezone.utc).replace(tzinfo=None),
             )
 
             self.db.add(db_workout)
@@ -197,8 +219,16 @@ class WorkoutService:
                 f"Workout saved to database (ID: {db_workout.id})"
             )
 
-            # Return the database object response
-            return GeneratedWorkoutResponse.model_validate(db_workout).model_dump()
+            response = GeneratedWorkoutResponse.model_validate(db_workout)
+            payload = response.model_dump()
+            payload.update(
+                {
+                    "template_version": generated_data.get("template_version"),
+                    "generation_version": generated_data.get("generation_version"),
+                    "schema_version": generated_data.get("schema_version"),
+                }
+            )
+            return payload
 
         except Exception as e:
             self.db.rollback()
@@ -212,7 +242,9 @@ class WorkoutService:
         limit: int = 100,
     ) -> list[dict[str, Any]]:
         """Get templates for frontend discovery and selection."""
-        query = self.db.query(WorkoutTemplate)
+        query = self.db.query(WorkoutTemplate).filter(
+            WorkoutTemplate.version == TEMPLATE_VERSION
+        )
         if workout_type:
             query = query.filter(WorkoutTemplate.workout_type == workout_type)
         if duration_minutes is not None:
@@ -224,30 +256,15 @@ class WorkoutService:
             WorkoutTemplate.id.asc(),
         ).limit(limit).all()
 
-        if duration_minutes is not None and not templates and workout_type:
-            candidates = self.db.query(WorkoutTemplate).filter(
-                WorkoutTemplate.workout_type == workout_type
-            ).all()
-            if candidates:
-                closest = min(
-                    candidates,
-                    key=lambda value: abs(value.duration_minutes - duration_minutes),
-                )
-                logger.warning(
-                    "No exact template for %s %sm; using closest available %sm (id=%s)",
-                    workout_type,
-                    duration_minutes,
-                    closest.duration_minutes,
-                    closest.id,
-                )
-                templates = [closest]
-
         return [
             {
                 "id": item.id,
                 "workout_type": item.workout_type,
                 "duration_minutes": item.duration_minutes,
                 "name": item.name,
+                "version": item.version,
+                "schema_version": (item.scaling_factors or {}).get("schema_version"),
+                "exact_duration": True,
             }
             for item in templates
         ]
@@ -259,7 +276,9 @@ class WorkoutService:
         include_templates: bool = True,
     ) -> dict[str, Any]:
         """Build a quality report for template scaling configuration and constraints."""
-        query = self.db.query(WorkoutTemplate)
+        query = self.db.query(WorkoutTemplate).filter(
+            WorkoutTemplate.version == TEMPLATE_VERSION
+        )
         if workout_type:
             query = query.filter(WorkoutTemplate.workout_type == workout_type)
 
@@ -271,6 +290,7 @@ class WorkoutService:
 
         by_type: dict[str, dict[str, int]] = {}
         evaluated: list[dict[str, Any]] = []
+        coverage: dict[str, list[int]] = {}
 
         missing_scaling_factors = 0
         failing_bounds = 0
@@ -289,6 +309,7 @@ class WorkoutService:
                 },
             )
             type_stats["total"] += 1
+            coverage.setdefault(item.workout_type, []).append(item.duration_minutes)
 
             issues: list[str] = []
             scaling = item.scaling_factors if isinstance(item.scaling_factors, dict) else {}
@@ -345,7 +366,7 @@ class WorkoutService:
             )
 
         report: dict[str, Any] = {
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",
             "summary": {
                 "total_templates": len(rows),
                 "missing_scaling_factors": missing_scaling_factors,
@@ -354,6 +375,15 @@ class WorkoutService:
                 "failing_duration_fit": failing_duration_fit,
             },
             "by_workout_type": by_type,
+            "coverage": {
+                workout_type: {
+                    "supported_durations": sorted(set(durations)),
+                    "missing_standard_durations": sorted(
+                        set(STANDARD_DURATIONS) - set(durations)
+                    ),
+                }
+                for workout_type, durations in sorted(coverage.items())
+            },
         }
         if include_templates:
             report["templates"] = evaluated
@@ -382,7 +412,43 @@ class WorkoutService:
             raise ValueError(f"Workout not found: {workout_id}")
 
         logger.debug(f"Found workout: {workout.workout_type}")
-        return GeneratedWorkoutResponse.model_validate(workout)
+        response = GeneratedWorkoutResponse.model_validate(workout)
+        metadata = workout.workout_metadata if isinstance(workout.workout_metadata, dict) else {}
+        response.template_version = _safe_optional_int(metadata.get("template_version"))
+        response.generation_version = _safe_optional_str(metadata.get("generation_version"))
+        response.schema_version = _safe_optional_int(metadata.get("schema_version"))
+        return response
+
+    def record_workout_event(
+        self,
+        workout_id: int,
+        event_type: str,
+        elapsed_seconds: int,
+        details: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        workout = self.db.query(GeneratedWorkout).filter(
+            GeneratedWorkout.id == workout_id
+        ).first()
+        if not workout:
+            raise ValueError(f"Workout not found: {workout_id}")
+
+        metadata = dict(workout.workout_metadata or {})
+        events = list(metadata.get("events") or [])
+        event = {
+            "event_type": event_type,
+            "elapsed_seconds": max(0, int(elapsed_seconds)),
+            "details": details or {},
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        }
+        events.append(event)
+        metadata["events"] = events
+        if event_type == "feedback":
+            metadata["feedback"] = event["details"]
+        workout.workout_metadata = metadata
+        self.db.commit()
+        self.db.refresh(workout)
+        logger.info("Recorded %s event for workout %s", event_type, workout_id)
+        return event
 
     def get_available_types(self) -> list[str]:
         """Get list of available workout types from templates.
@@ -392,7 +458,12 @@ class WorkoutService:
         """
         logger.info("Fetching available workout types")
 
-        types = self.db.query(WorkoutTemplate.workout_type).distinct().all()
+        types = (
+            self.db.query(WorkoutTemplate.workout_type)
+            .filter(WorkoutTemplate.version == TEMPLATE_VERSION)
+            .distinct()
+            .all()
+        )
         type_list = sorted(list(set(t[0] for t in types)))
 
         logger.debug(f"Available types: {type_list}")
@@ -414,28 +485,21 @@ class WorkoutService:
 
         # Verify workout type exists
         type_exists = self.db.query(WorkoutTemplate).filter(
-            WorkoutTemplate.workout_type == workout_type
+            WorkoutTemplate.workout_type == workout_type,
+            WorkoutTemplate.version == TEMPLATE_VERSION,
         ).first()
 
         if not type_exists:
             logger.warning(f"Workout type not found: {workout_type}")
             raise ValueError(f"Workout type not found: {workout_type}")
 
-        # Keep the public duration menu standardized.
         durations = self.db.query(WorkoutTemplate.duration_minutes).filter(
-            WorkoutTemplate.workout_type == workout_type
+            WorkoutTemplate.workout_type == workout_type,
+            WorkoutTemplate.version == TEMPLATE_VERSION,
         ).all()
         available = sorted(list(set(d[0] for d in durations)))
-        missing = [value for value in STANDARD_DURATIONS if value not in available]
-        if missing:
-            logger.warning(
-                "Missing standard durations for %s: %s. Fallback-to-closest will be used.",
-                workout_type,
-                missing,
-            )
-
-        logger.debug(f"Public durations for {workout_type}: {STANDARD_DURATIONS}")
-        return STANDARD_DURATIONS[:]
+        logger.debug(f"Supported durations for {workout_type}: {available}")
+        return available
 
     def get_user_workouts(
         self, user_id: str, limit: int = 10, offset: int = 0
@@ -475,8 +539,15 @@ class WorkoutService:
         profile = template.power_profile if isinstance(template.power_profile, list) else []
         power_by_zone = template.power_by_zone if isinstance(template.power_by_zone, dict) else {}
         scaling = template.scaling_factors if isinstance(template.scaling_factors, dict) else {}
+        schema_version = int(scaling.get("schema_version", 0))
+        if schema_version != 5:
+            raise ValueError(
+                f"Template {template.id} uses unsupported schema {schema_version or 'unknown'}"
+            )
 
         return {
+            "template_version": template.version,
+            "schema_version": schema_version,
             "workout_type": template.workout_type,
             "duration_minutes": template.duration_minutes,
             "interval_count": int(scaling.get("interval_count", max(1, len(profile) // 2) or 1)),
@@ -485,7 +556,16 @@ class WorkoutService:
             "warmup_minutes": int(scaling.get("warmup_minutes", 5)),
             "cooldown_minutes": int(scaling.get("cooldown_minutes", 5)),
             "default_power_level": str(scaling.get("default_power_level", "5/10")),
-            "default_cadence_rpm": int(scaling.get("default_cadence_rpm", 85)),
+            "default_cadence_rpm": scaling.get("default_cadence_rpm"),
+            "cadence_by_zone": scaling.get("cadence_by_zone", {}),
+            "blocks": scaling.get("blocks", template.structure if isinstance(template.structure, list) else []),
+            "source_workout_ids": scaling.get("source_workout_ids", []),
+            "parser_version": (
+                scaling.get("parser_versions", [None])[0]
+                if scaling.get("parser_versions")
+                else None
+            ),
+            "source_confidence": scaling.get("source_confidence"),
             "power_profile": profile,
             "power_by_zone": power_by_zone,
         }
@@ -496,3 +576,14 @@ def _safe_int(value: Any, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _safe_optional_int(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_optional_str(value: Any) -> str | None:
+    return str(value) if value is not None else None

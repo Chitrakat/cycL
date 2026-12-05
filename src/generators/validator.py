@@ -3,33 +3,21 @@ from __future__ import annotations
 from typing import Any
 
 
-RECOVERY_INTENSITY_CAPS: dict[str, float] = {
-    "HIIT": 3.0,
-    "VO2max": 3.0,
-    "Sweet Spot": 4.0,
-    "Power": 4.5,
-    "Cadence": 3.5,
+HIGH_INTENSITY_THRESHOLD = 90.0
+TYPE_MAIN_ROLES = {
+    "Power": {"main_set", "peak"},
+    "Cadence": {"cadence_low", "cadence_high", "main_set", "peak"},
 }
 
 
 def clamp_warmup_intensity(intervals: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Ensure warmup intervals always stay in the low-intensity range [1, 4]."""
     for interval in intervals:
-        zone = str(interval.get("zone", "")).lower()
-        if zone != "warmup":
+        if _role(interval) not in {"warmup", "activation"}:
             continue
-
-        intensity = _intensity(interval)
-        if intensity is None:
-            intensity = 2.0
-
-        clamped = max(1.0, min(4.0, intensity))
-        interval["intensity_level"] = clamped
-        if abs(clamped - round(clamped)) < 1e-6:
-            interval["power_level"] = f"{int(round(clamped))}/10"
-        else:
-            interval["power_level"] = f"{clamped:.1f}/10"
-
+        minimum = min(float(interval.get("target_ftp_percent_min", 50) or 50), 70)
+        maximum = min(float(interval.get("target_ftp_percent_max", minimum + 5) or minimum + 5), 75)
+        interval["target_ftp_percent_min"] = max(35.0, minimum)
+        interval["target_ftp_percent_max"] = max(interval["target_ftp_percent_min"], maximum)
     return intervals
 
 
@@ -39,108 +27,223 @@ def validate_generated(
     warnings: list[str] = []
     failures: list[str] = []
     intervals = workout.get("intervals", [])
+    target_seconds = target_duration * 60
 
     if not intervals:
         failures.append("missing intervals")
-        return {
-            "ok": False,
-            "reasons": failures,
-            "warnings": warnings,
-            "failures": failures,
-            "duration_delta_seconds": target_duration * 60,
-            "recovery_intensity_ok": False,
-            "cadence_plausible": False,
-            "realism_score": 0,
-        }
+        return _result(failures, warnings, target_seconds, False, False)
 
-    total_seconds = sum(interval.get("duration_seconds", 0) for interval in intervals)
-    target_seconds = target_duration * 60
-    duration_delta = total_seconds - target_seconds
-    abs_delta = abs(duration_delta)
-    if abs_delta > 30:
+    durations: list[int] = []
+    for index, interval in enumerate(intervals, start=1):
+        duration = interval.get("duration_seconds")
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+            failures.append(f"segment {index} has invalid duration")
+            durations.append(0)
+        elif int(duration) <= 0:
+            failures.append(f"segment {index} has non-positive duration")
+            durations.append(int(duration))
+        else:
+            durations.append(int(duration))
+
+    duration_delta = sum(durations) - target_seconds
+    if duration_delta != 0:
         failures.append("duration mismatch")
-    elif abs_delta > 5:
-        warnings.append("duration drift")
+
+    roles = [_role(interval) for interval in intervals]
+    warmup_positions = [index for index, role in enumerate(roles) if role in {"warmup", "activation"}]
+    cooldown_positions = [index for index, role in enumerate(roles) if role == "cooldown"]
+    if not warmup_positions or warmup_positions[0] != 0:
+        failures.append("missing warmup")
+    if len(warmup_positions) < 2:
+        failures.append("warmup is not progressive")
+    if not cooldown_positions or cooldown_positions[-1] != len(intervals) - 1:
+        failures.append("missing cooldown")
+
+    main_positions = [
+        index
+        for index, role in enumerate(roles)
+        if role in {"main_set", "peak", "cadence_low", "cadence_high"}
+    ]
+    if not main_positions:
+        failures.append("missing main set")
+    if main_positions and warmup_positions and max(warmup_positions) > min(main_positions):
+        failures.append("warmup occurs after main set")
+    if cooldown_positions and main_positions and min(cooldown_positions) < max(main_positions):
+        failures.append("cooldown occurs before main set")
 
     cadence_plausible = True
-    for interval in intervals:
-        zone = str(interval.get("zone", "")).lower()
-        power_watts = interval.get("power_watts")
-        cadence = interval.get("cadence_rpm", 0)
-        if zone in {"main set", "work"} and power_watts is not None and power_watts < 30:
-            failures.append("unrealistic power")
-            break
-        if cadence and (cadence <= 0 or cadence >= 150):
-            failures.append("unrealistic cadence")
-            cadence_plausible = False
-            break
-        if cadence and (cadence < 50 or cadence > 140):
-            warnings.append("cadence out of range")
-            cadence_plausible = False
-            break
+    for index, interval in enumerate(intervals, start=1):
+        cadence_minimum = _number(interval.get("cadence_rpm_min"))
+        cadence_maximum = _number(interval.get("cadence_rpm_max"))
+        if cadence_minimum is not None and cadence_maximum is not None:
+            if cadence_minimum > cadence_maximum or not (
+                40 <= cadence_minimum <= 140 and 40 <= cadence_maximum <= 140
+            ):
+                failures.append(f"segment {index} has invalid cadence range")
+                cadence_plausible = False
+        elif interval.get("cadence_rpm") is not None:
+            cadence = _number(interval.get("cadence_rpm"))
+            if cadence is not None and not 40 <= cadence <= 140:
+                failures.append(f"segment {index} has unrealistic cadence")
+                cadence_plausible = False
 
-    work_seconds = 0
-    recovery_seconds = 0
+        ftp_minimum = _number(interval.get("target_ftp_percent_min"))
+        ftp_maximum = _number(interval.get("target_ftp_percent_max"))
+        if ftp_minimum is not None or ftp_maximum is not None:
+            if (
+                ftp_minimum is None
+                or ftp_maximum is None
+                or ftp_minimum > ftp_maximum
+                or ftp_minimum < 30
+                or ftp_maximum > 180
+            ):
+                failures.append(f"segment {index} has invalid FTP target range")
+        watts_minimum = _number(interval.get("target_watts_min"))
+        watts_maximum = _number(interval.get("target_watts_max"))
+        if (
+            watts_minimum is not None
+            and watts_maximum is not None
+            and watts_minimum > watts_maximum
+        ):
+            failures.append(f"segment {index} has invalid watt range")
+
+    main_intensities = [
+        _ftp_midpoint(interval)
+        for interval in intervals
+        if _role(interval) in {"main_set", "peak", "cadence_low", "cadence_high"}
+    ]
+    warmup_intensities = [
+        _ftp_midpoint(interval)
+        for interval in intervals
+        if _role(interval) in {"warmup", "activation"}
+    ]
+    valid_main = [value for value in main_intensities if value is not None]
+    valid_warmup = [value for value in warmup_intensities if value is not None]
+    if len(valid_warmup) > 1 and any(
+        current <= previous for previous, current in zip(valid_warmup, valid_warmup[1:])
+    ):
+        failures.append("warmup is not progressive")
+    if valid_main and valid_warmup and max(valid_main) <= max(valid_warmup) + 5:
+        failures.append("workout has no meaningful peak")
+
     recovery_intensity_ok = True
-    recovery_cap = RECOVERY_INTENSITY_CAPS.get(workout_type, 3.0)
-    work_intensity: list[float] = []
-
     for interval in intervals:
-        zone = str(interval.get("zone", "")).lower()
-        intensity = _intensity(interval)
+        if _role(interval) != "recovery":
+            continue
+        recovery_midpoint = _ftp_midpoint(interval)
+        if recovery_midpoint is not None and recovery_midpoint > 65:
+            failures.append("recovery intensity too high")
+            recovery_intensity_ok = False
 
-        if zone == "recovery":
-            recovery_seconds += int(interval.get("duration_seconds", 0))
-            if intensity is not None and intensity > recovery_cap + 1:
-                failures.append("recovery intensity too high")
-                recovery_intensity_ok = False
-            elif intensity is not None and intensity > recovery_cap:
-                warnings.append("recovery intensity near cap")
-                recovery_intensity_ok = False
-        elif zone in {"main set", "work"}:
-            work_seconds += int(interval.get("duration_seconds", 0))
-            if intensity is not None:
-                work_intensity.append(intensity)
-
-    if workout_type in {"HIIT", "VO2max"} and work_seconds > 0:
-        recovery_ratio = recovery_seconds / work_seconds
-        if recovery_ratio < 0.6:
+    if workout_type in {"HIIT", "VO2max", "Power", "Sweet Spot"}:
+        work_seconds = sum(
+            int(interval["duration_seconds"])
+            for interval in intervals
+            if _role(interval) in {"main_set", "peak"}
+        )
+        recovery_seconds = sum(
+            int(interval["duration_seconds"])
+            for interval in intervals
+            if _role(interval) == "recovery"
+        )
+        threshold = 0.55 if workout_type in {"HIIT", "VO2max"} else 0.20
+        if work_seconds and recovery_seconds / work_seconds < threshold:
             failures.append("insufficient recovery")
-        elif recovery_ratio < 1.0:
-            warnings.append("recovery ratio low")
 
-    for idx in range(1, len(work_intensity)):
-        jump = abs(work_intensity[idx] - work_intensity[idx - 1])
-        if jump > 4:
-            warnings.append("intensity progression jump")
-            break
+    if workout_type == "Power":
+        cadence_midpoints = [
+            _cadence_midpoint(interval)
+            for interval in intervals
+            if _role(interval) in {"main_set", "peak"}
+        ]
+        if any(value is not None and value > 80 for value in cadence_midpoints):
+            warnings.append("power work cadence is higher than expected")
+    if workout_type == "Cadence":
+        work_roles = {
+            _role(interval)
+            for interval in intervals
+            if _role(interval) in {"cadence_low", "cadence_high"}
+        }
+        if not {"cadence_low", "cadence_high"}.issubset(work_roles):
+            failures.append("cadence workout lacks low/high drills")
 
-    score = max(0, 100 - (10 * len(warnings)) - (25 * len(failures)))
-    reasons = failures if failures else warnings
+    metadata_failures = []
+    if not workout.get("template_version"):
+        metadata_failures.append("missing template version")
+    if not workout.get("generation_version"):
+        metadata_failures.append("missing generation version")
+    failures.extend(metadata_failures)
 
+    return _result(
+        failures,
+        warnings,
+        duration_delta,
+        recovery_intensity_ok,
+        cadence_plausible,
+    )
+
+
+def _result(
+    failures: list[str],
+    warnings: list[str],
+    duration_delta: int,
+    recovery_intensity_ok: bool,
+    cadence_plausible: bool,
+) -> dict[str, Any]:
+    unique_failures = list(dict.fromkeys(failures))
+    unique_warnings = list(dict.fromkeys(warnings))
     return {
-        "ok": len(failures) == 0,
-        "reasons": reasons,
-        "warnings": warnings,
-        "failures": failures,
+        "ok": not unique_failures,
+        "reasons": unique_failures or unique_warnings,
+        "warnings": unique_warnings,
+        "failures": unique_failures,
         "duration_delta_seconds": duration_delta,
         "recovery_intensity_ok": recovery_intensity_ok,
         "cadence_plausible": cadence_plausible,
-        "realism_score": score,
+        "structure_valid": not any(
+            failure in unique_failures
+            for failure in (
+                "missing warmup",
+                "missing cooldown",
+                "missing main set",
+                "workout has no meaningful peak",
+            )
+        ),
+        "realism_score": max(
+            0, 100 - (10 * len(unique_warnings)) - (25 * len(unique_failures))
+        ),
     }
 
 
-def _intensity(interval: dict[str, Any]) -> float | None:
-    explicit = interval.get("intensity_level")
-    if isinstance(explicit, (int, float)):
-        return float(explicit)
+def _role(interval: dict[str, Any]) -> str:
+    explicit = str(interval.get("role") or "").strip().lower()
+    if explicit:
+        return explicit
+    zone = str(interval.get("zone") or "").strip().lower().replace(" ", "_")
+    return {"main_set": "main_set", "work": "main_set"}.get(zone, zone)
 
-    power_level = interval.get("power_level")
-    if not isinstance(power_level, str):
+
+def _ftp_midpoint(interval: dict[str, Any]) -> float | None:
+    minimum = _number(interval.get("target_ftp_percent_min"))
+    maximum = _number(interval.get("target_ftp_percent_max"))
+    if minimum is None or maximum is None:
         return None
+    return (minimum + maximum) / 2
 
-    token = power_level.split("/")[0].strip() if "/" in power_level else power_level.strip()
+
+def _cadence_midpoint(interval: dict[str, Any]) -> float | None:
+    minimum = _number(interval.get("cadence_rpm_min"))
+    maximum = _number(interval.get("cadence_rpm_max"))
+    if minimum is None or maximum is None:
+        return _number(interval.get("cadence_rpm"))
+    return (minimum + maximum) / 2
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
-        return float(token)
-    except ValueError:
+        result = float(value)
+    except (TypeError, ValueError):
         return None
+    return result if result == result else None

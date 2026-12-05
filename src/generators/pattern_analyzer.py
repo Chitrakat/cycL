@@ -10,7 +10,8 @@ from typing import Any
 DEFAULT_TEMPLATES_PATH = os.path.join("data", "templates", "workout_templates.json")
 DEFAULT_PROCESSED_GLOB = os.path.join("data", "processed", "*.json")
 DEFAULT_REVIEW_PATH = os.path.join("data", "templates", "needs_review.json")
-TEMPLATE_VERSION = 4
+TEMPLATE_VERSION = 5
+TEMPLATE_SCHEMA_VERSION = 5
 STANDARD_DURATIONS = [20, 30, 40, 60]
 
 INTERVAL_COUNT_BOUNDS: dict[str, tuple[int, int]] = {
@@ -51,6 +52,18 @@ def analyze_patterns(
         with open(path, "r", encoding="utf-8") as handle:
             record = json.load(handle)
         workout_type = record.get("workout_type", "Unknown")
+        confidence = record.get("classification_confidence", 1.0)
+        if workout_type in {"Unknown", "Unknown/Needs Review"} or (
+            isinstance(confidence, (int, float)) and confidence < 0.35
+        ):
+            review_entries.append(
+                {
+                    "video_id": record.get("video_id", "unknown"),
+                    "reason": "classification confidence requires review",
+                    "classification_confidence": confidence,
+                }
+            )
+            continue
         duration = int(record.get("duration_minutes", 0))
         intervals = record.get("intervals", [])
         if duration and intervals:
@@ -70,6 +83,7 @@ def analyze_patterns(
         "metadata": {
             "source_glob": processed_glob,
             "template_version": TEMPLATE_VERSION,
+            "schema_version": TEMPLATE_SCHEMA_VERSION,
             "needs_review_count": len(review_entries),
         },
         "templates": templates,
@@ -106,7 +120,11 @@ def _build_template(
     interval_count = int(round(median(per_workout_counts))) if per_workout_counts else 1
     interval_count = _clamp_interval_count(workout_type, interval_count)
 
+    cadence_by_zone = _cadence_by_zone(records, review_entries)
+    cadence_default = _median_cadence(records, review_entries)
     return {
+        "schema_version": TEMPLATE_SCHEMA_VERSION,
+        "template_version": TEMPLATE_VERSION,
         "workout_type": workout_type,
         "duration_minutes": duration,
         "interval_count": interval_count,
@@ -116,7 +134,39 @@ def _build_template(
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
         "default_power_level": _median_power_mainset(records, review_entries),
-        "default_cadence_rpm": _median_cadence(records, review_entries),
+        "default_cadence_rpm": cadence_default,
+        "cadence_by_zone": cadence_by_zone,
+        "source_workout_ids": [
+            str(record.get("video_id"))
+            for record in records
+            if record.get("video_id")
+        ],
+        "parser_versions": sorted(
+            {
+                str(record.get("parser_version"))
+                for record in records
+                if record.get("parser_version")
+            }
+        ),
+        "source_confidence": round(
+            min(
+                0.95,
+                0.6 + (0.05 * len(records)),
+                median(
+                    [
+                        float(record.get("classification_confidence", 1.0))
+                        for record in records
+                    ]
+                ),
+            ),
+            3,
+        ),
+        "blocks": _representative_blocks(
+            workout_type,
+            work_duration,
+            rest_duration,
+            cadence_by_zone,
+        ),
         "power_profile": power_profile,
         "power_by_zone": power_by_zone,
     }
@@ -259,7 +309,7 @@ def _normalize_zone(zone: str) -> str:
 
 def _median_cadence(
     records: list[dict[str, Any]], review_entries: list[dict[str, Any]]
-) -> int:
+) -> int | None:
     values: list[int] = []
     for record in records:
         intervals = record.get("intervals", [])
@@ -270,7 +320,73 @@ def _median_cadence(
             cadence = int(interval.get("cadence_rpm", 0) or 0)
             if cadence > 0:
                 values.append(int(cadence))
-    return int(median(values)) if values else 0
+    return int(median(values)) if values else None
+
+
+def _cadence_by_zone(
+    records: list[dict[str, Any]], review_entries: list[dict[str, Any]]
+) -> dict[str, dict[str, int] | None]:
+    buckets: dict[str, list[int]] = {
+        "warmup": [],
+        "main set": [],
+        "recovery": [],
+        "cooldown": [],
+    }
+    for record in records:
+        intervals = record.get("intervals", [])
+        for idx, interval in enumerate(intervals):
+            zone = _resolve_interval_zone(intervals, idx, review_entries, record)
+            if zone not in buckets:
+                continue
+            cadence = interval.get("cadence_rpm")
+            if isinstance(cadence, dict):
+                cadence = cadence.get("target", cadence.get("min"))
+            try:
+                value = int(cadence or 0)
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                buckets[zone].append(value)
+    return {
+        zone: (
+            {"min": min(values), "target": int(median(values)), "max": max(values)}
+            if values
+            else None
+        )
+        for zone, values in buckets.items()
+    }
+
+
+def _representative_blocks(
+    workout_type: str,
+    work_seconds: int,
+    recovery_seconds: int,
+    cadence_by_zone: dict[str, dict[str, int] | None],
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": cadence_by_zone.get("warmup"),
+        },
+        {
+            "role": "main_set",
+            "work_duration_seconds": max(1, work_seconds),
+            "recovery_duration_seconds": max(1, recovery_seconds),
+            "cadence": cadence_by_zone.get("main set"),
+            "repeated": workout_type != "Zone 2",
+        },
+        {
+            "role": "recovery",
+            "duration_seconds": max(1, recovery_seconds),
+            "cadence": cadence_by_zone.get("recovery"),
+        },
+        {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": cadence_by_zone.get("cooldown"),
+        },
+    ]
 
 
 def _resolve_interval_zone(

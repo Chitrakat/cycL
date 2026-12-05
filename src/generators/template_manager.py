@@ -5,6 +5,7 @@ import os
 from typing import Any
 
 from generators.pattern_analyzer import (
+    TEMPLATE_SCHEMA_VERSION,
     DEFAULT_TEMPLATES_PATH,
     STANDARD_DURATIONS,
     TEMPLATE_VERSION,
@@ -15,19 +16,20 @@ from generators.pattern_analyzer import (
 
 
 def load_templates(path: str = DEFAULT_TEMPLATES_PATH) -> dict[str, Any]:
-    regenerate = True
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as handle:
-            payload = json.load(handle)
-        version = payload.get("metadata", {}).get("template_version")
-        regenerate = version != TEMPLATE_VERSION
-
-    if regenerate:
-        mirror_workouts_to_processed()
-        payload = analyze_patterns()
-        save_templates(payload, path)
-        return payload
-
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"Template artifact missing: {path}. Rebuild templates explicitly before startup."
+        )
+    with open(path, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    metadata = payload.get("metadata", {})
+    version = metadata.get("template_version")
+    schema_version = metadata.get("schema_version")
+    if version != TEMPLATE_VERSION or schema_version != TEMPLATE_SCHEMA_VERSION:
+        raise ValueError(
+            f"Stale template artifact {path}: expected version {TEMPLATE_VERSION}/"
+            f"schema {TEMPLATE_SCHEMA_VERSION}, found {version}/{schema_version}"
+        )
     return payload
 
 
@@ -40,16 +42,17 @@ def get_template(
         return None
 
     durations = templates[workout_type]
-    mapped_duration = min(STANDARD_DURATIONS, key=lambda value: abs(value - duration))
-    if str(mapped_duration) in durations:
-        return durations[str(mapped_duration)]
+    exact = durations.get(str(duration))
+    if exact:
+        return exact
 
     available = sorted(int(key) for key in durations.keys())
     if not available:
         return None
-
     closest = min(available, key=lambda value: abs(value - duration))
-    return durations[str(closest)]
+    template = dict(durations[str(closest)])
+    template["extrapolated_from_minutes"] = closest
+    return template
 
 
 def get_available_durations(
@@ -58,14 +61,8 @@ def get_available_durations(
     payload = load_templates(path)
     templates = payload.get("templates", {})
     if workout_type not in templates:
-        return STANDARD_DURATIONS[:]
+        return []
 
     durations = templates[workout_type]
     available = {int(key) for key in durations.keys()}
-    missing = [value for value in STANDARD_DURATIONS if value not in available]
-    if missing:
-        print(
-            f"[template_manager] warning: missing standard durations for {workout_type}: {missing}"
-        )
-
-    return STANDARD_DURATIONS[:]
+    return sorted(available)

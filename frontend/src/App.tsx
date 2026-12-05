@@ -1,90 +1,87 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import { BottomNav } from "./components/BottomNav";
 import { GenerateWorkoutModal } from "./components/GenerateWorkoutModal";
 import { HomeScreen } from "./components/HomeScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
-import { fetchDurations, fetchWorkoutTypes, generateWorkoutFromBackend } from "./lib/api";
+import {
+  ApiError,
+  fetchDurations,
+  fetchWorkoutTypes,
+  generateWorkoutFromBackend,
+  recordWorkoutEvent,
+} from "./lib/api";
 import type { WorkoutPickerState, WorkoutSession } from "./types";
 
 type Screen = "home" | "workout";
 
-function createFallbackSession(picker: WorkoutPickerState): WorkoutSession {
-  const baseByDifficulty = {
-    easy: [2, 3, 4, 3],
-    medium: [4, 5, 6, 5],
-    hard: [6, 7, 8, 7],
-  } as const;
-
-  const seed = baseByDifficulty[picker.difficulty];
-  const totalSeconds = picker.durationMinutes * 60;
-  const segmentDuration = 30;
-  const segmentCount = Math.max(1, Math.floor(totalSeconds / segmentDuration));
-  const segments = Array.from({ length: segmentCount }, (_, index) => {
-    const zone = seed[index % seed.length];
-    return {
-      zone,
-      durationSeconds: segmentDuration,
-      rpm: 62 + zone * 4,
-    };
-  });
-
-  const powerProfile = segments.map((s) => s.zone / 10);
-
-  return {
-    id: Date.now(),
-    workoutType: picker.workoutType,
-    durationMinutes: picker.durationMinutes,
-    ftp: picker.difficulty === "easy" ? 180 : picker.difficulty === "medium" ? 240 : 290,
-    fitnessLevel: picker.difficulty === "easy" ? "beginner" : picker.difficulty === "medium" ? "intermediate" : "advanced",
-    powerProfile,
-    segments,
-  };
+function initialFtp(): number {
+  const saved = Number(window.localStorage.getItem("cycl:ftp"));
+  return Number.isFinite(saved) && saved >= 50 && saved <= 500 ? Math.round(saved) : 200;
 }
 
 function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [modalOpen, setModalOpen] = useState(false);
   const [loadingGenerate, setLoadingGenerate] = useState(false);
-  const [types, setTypes] = useState<string[]>(["HIIT"]);
-  const [durations, setDurations] = useState<number[]>([30]);
-  const [elapsed, setElapsed] = useState(70);
+  const [types, setTypes] = useState<string[]>([]);
+  const [durations, setDurations] = useState<number[]>([]);
+  const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [eventError, setEventError] = useState<string | null>(null);
+  const completedSessionRef = useRef<number | null>(null);
 
   const [picker, setPicker] = useState<WorkoutPickerState>({
     durationMinutes: 30,
-    workoutType: "HIIT",
+    workoutType: "",
     difficulty: "medium",
+    ftp: initialFtp(),
+    fitnessLevel: "intermediate",
   });
 
   const [session, setSession] = useState<WorkoutSession | null>(null);
+  const [previewSession, setPreviewSession] = useState<WorkoutSession | null>(null);
 
-  useEffect(() => {
-    fetchWorkoutTypes().then((list) => {
+  const loadTypes = useCallback(async () => {
+    setOptionsError(null);
+    try {
+      const list = await fetchWorkoutTypes();
       if (!list.length) return;
       setTypes(list);
       setPicker((prev) => ({ ...prev, workoutType: list[0] }));
-    });
+    } catch (error) {
+      setTypes([]);
+      setOptionsError(errorMessage(error));
+    }
   }, []);
 
   useEffect(() => {
-    fetchDurations(picker.workoutType).then((list) => {
-      if (!list.length) return;
-      setDurations(list);
-      setPicker((prev) => {
-        if (list.includes(prev.durationMinutes)) {
-          return prev;
-        }
+    void loadTypes();
+  }, [loadTypes]);
 
-        const closest = list.reduce((best, value) => {
-          const bestDiff = Math.abs(best - prev.durationMinutes);
-          const currentDiff = Math.abs(value - prev.durationMinutes);
-          return currentDiff < bestDiff ? value : best;
-        }, list[0]);
-
-        return { ...prev, durationMinutes: closest };
+  useEffect(() => {
+    if (!picker.workoutType) return;
+    let current = true;
+    setOptionsError(null);
+    setDurations([]);
+    void fetchDurations(picker.workoutType)
+      .then((list) => {
+        if (!current) return;
+        setDurations(list);
+        setPicker((prev) => {
+          if (list.includes(prev.durationMinutes)) return prev;
+          return { ...prev, durationMinutes: list[0] ?? prev.durationMinutes };
+        });
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        setOptionsError(errorMessage(error));
       });
-    });
+    return () => {
+      current = false;
+    };
   }, [picker.workoutType]);
 
   useEffect(() => {
@@ -97,31 +94,101 @@ function App() {
     return () => window.clearInterval(timer);
   }, [screen, paused, session, elapsed]);
 
+  useEffect(() => {
+    if (
+      !session ||
+      elapsed < session.durationMinutes * 60 ||
+      completedSessionRef.current === session.id
+    ) {
+      return;
+    }
+    completedSessionRef.current = session.id;
+    void persistEvent("complete", elapsed);
+  }, [elapsed, session]);
+
+  const persistEvent = useCallback(
+    (
+      eventType: "pause" | "resume" | "skip" | "complete" | "abandon" | "feedback",
+      elapsedSeconds: number,
+      details: Record<string, unknown> = {},
+    ) => {
+      if (!session) return;
+      setEventError(null);
+      void recordWorkoutEvent(session.id, eventType, elapsedSeconds, details).catch(
+        (error: unknown) => setEventError(errorMessage(error)),
+      );
+    },
+    [session],
+  );
+
   const handleSkipZone = (secondsToSkip: number) => {
     if (!session || secondsToSkip <= 0) return;
 
     const totalSeconds = session.durationMinutes * 60;
     setElapsed((current) => Math.min(current + secondsToSkip, totalSeconds));
+    persistEvent("skip", elapsed, { skipped_seconds: secondsToSkip });
+  };
+
+  const handleTogglePause = () => {
+    persistEvent(paused ? "resume" : "pause", elapsed);
+    setPaused((value) => !value);
   };
 
   const handleGenerate = async () => {
+    setGenerationError(null);
     try {
       setLoadingGenerate(true);
       const generated = await generateWorkoutFromBackend(
         picker.workoutType,
         picker.durationMinutes,
         picker.difficulty,
+        picker.ftp,
+        picker.fitnessLevel,
       );
-      setSession(generated);
-    } catch {
-      setSession(createFallbackSession(picker));
+      setPreviewSession(generated);
+    } catch (error) {
+      setGenerationError(errorMessage(error));
     } finally {
-      setElapsed(0);
-      setPaused(false);
-      setScreen("workout");
-      setModalOpen(false);
       setLoadingGenerate(false);
     }
+  };
+
+  const handlePickerChange = (next: WorkoutPickerState) => {
+    setPicker(next);
+    setPreviewSession(null);
+    setGenerationError(null);
+    window.localStorage.setItem("cycl:ftp", String(next.ftp));
+  };
+
+  const retryOptions = async () => {
+    if (!picker.workoutType) {
+      await loadTypes();
+      return;
+    }
+
+    setOptionsError(null);
+    try {
+      const list = await fetchDurations(picker.workoutType);
+      setDurations(list);
+      setPicker((prev) => ({
+        ...prev,
+        durationMinutes: list.includes(prev.durationMinutes)
+          ? prev.durationMinutes
+          : list[0],
+      }));
+    } catch (error) {
+      setOptionsError(errorMessage(error));
+    }
+  };
+
+  const handleStartPreview = () => {
+    if (!previewSession) return;
+    setSession(previewSession);
+    completedSessionRef.current = null;
+    setElapsed(0);
+    setPaused(false);
+    setScreen("workout");
+    setModalOpen(false);
   };
 
   const appShellClass = useMemo(
@@ -149,11 +216,21 @@ function App() {
             elapsedSeconds={elapsed}
             paused={paused}
             onSkipZone={handleSkipZone}
-            onTogglePause={() => setPaused((value) => !value)}
+            onTogglePause={handleTogglePause}
+            eventError={eventError}
+            onFeedback={(rating) => persistEvent("feedback", elapsed, { difficulty_rating: rating })}
           />
         )}
 
-        <BottomNav active={screen} onHome={() => setScreen("home")} />
+        <BottomNav
+          active={screen}
+          onHome={() => {
+            if (screen === "workout" && session && elapsed < session.durationMinutes * 60) {
+              persistEvent("abandon", elapsed);
+            }
+            setScreen("home");
+          }}
+        />
       </main>
 
       <GenerateWorkoutModal
@@ -162,12 +239,22 @@ function App() {
         state={picker}
         durations={durations}
         types={types}
+        error={generationError}
+        optionsError={optionsError}
+        generatedSession={previewSession}
         onClose={() => setModalOpen(false)}
-        onStateChange={setPicker}
+        onStateChange={handlePickerChange}
         onGenerate={handleGenerate}
+        onStart={handleStartPreview}
+        onRetryOptions={retryOptions}
       />
     </div>
   );
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError || error instanceof Error) return error.message;
+  return "Something went wrong. Please retry.";
 }
 
 export default App;

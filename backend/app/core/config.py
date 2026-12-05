@@ -6,8 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    DATABASE_URL: str
-    REDIS_URL: str
+    DATABASE_URL: str = "sqlite:///./cycl.db"
+    REDIS_URL: str = "redis://localhost:6379/0"
     CORS_ORIGINS: str = ""
     API_V1_PREFIX: str = "/api/v1"
     PROJECT_NAME: str = "Cycling Workout API"
@@ -16,6 +16,7 @@ class Settings(BaseSettings):
         env_file=".env",
         case_sensitive=True,
         from_attributes=True,
+        extra="ignore",
     )
 
     def get_cors_origins(self) -> list[str]:

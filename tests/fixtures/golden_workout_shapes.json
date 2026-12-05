@@ -1,0 +1,26 @@
+{
+  "HIIT": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "peak", "recovery", "cooldown"]
+  },
+  "VO2max": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "peak", "recovery", "cooldown"]
+  },
+  "Sweet Spot": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "peak", "recovery", "cooldown"]
+  },
+  "Zone 2": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "main_set", "recovery", "main_set", "recovery", "peak", "recovery", "cooldown"]
+  },
+  "Power": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "main_set", "recovery", "peak", "recovery", "cooldown"]
+  },
+  "Cadence": {
+    "duration_seconds": 1800,
+    "roles": ["warmup", "warmup", "activation", "cadence_low", "recovery", "cadence_high", "recovery", "cadence_low", "recovery", "cadence_high", "recovery", "cadence_low", "recovery", "cadence_high", "recovery", "cadence_low", "recovery", "cooldown"]
+  }
+}

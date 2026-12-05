@@ -10,7 +10,7 @@ Usage:
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Add parent directory to path for imports
@@ -76,6 +76,9 @@ def seed_templates() -> None:
     
     try:
         templates_data = load_templates_from_json(str(template_file))
+        with open(template_file, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+        artifact_version = int(payload.get("metadata", {}).get("template_version", 1))
     except (FileNotFoundError, ValueError) as e:
         print(f"Error loading templates: {e}")
         sys.exit(1)
@@ -84,59 +87,90 @@ def seed_templates() -> None:
     db: Session = SessionLocal()
     
     try:
-        # Count existing templates
         existing_count = db.query(WorkoutTemplate).count()
         print(f"Found {existing_count} existing templates in database")
-        
-        if existing_count > 0:
-            print("Database already seeded. Skipping.")
-            return
-        
-        # Seed templates
-        now = datetime.utcnow()
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         added_count = 0
+        updated_count = 0
+        artifact_keys = {
+            (
+                template_data.get("workout_type", "Unknown"),
+                int(template_data.get("duration_minutes", 60)),
+            )
+            for template_data in templates_data
+        }
+        obsolete_rows = db.query(WorkoutTemplate).all()
+        removed_count = 0
+        for row in obsolete_rows:
+            if (row.workout_type, row.duration_minutes) in artifact_keys:
+                continue
+            db.delete(row)
+            removed_count += 1
+            print(f"  Removed stale {row.workout_type} {row.duration_minutes}m (id={row.id})")
         
         for template_data in templates_data:
             workout_type = template_data.get('workout_type', 'Unknown')
             duration = template_data.get('duration_minutes', 60)
             
-            # Check if template already exists (using both type and duration)
             existing = db.query(WorkoutTemplate).filter(
                 WorkoutTemplate.workout_type == workout_type,
                 WorkoutTemplate.duration_minutes == duration
             ).first()
-            
-            if existing:
-                print(f"  Skipping {workout_type} {duration}m (already exists)")
-                continue
-            
-            # Generate name if not provided
+
             name = template_data.get('name') or f"{workout_type} {duration}m"
-            
-            # Create template object
-            template = WorkoutTemplate(
-                workout_type=workout_type,
-                name=name,
-                description=template_data.get('description'),
-                duration_minutes=duration,
-                ftp_percentage=template_data.get('ftp_percentage', 1.0),
-                power_profile=template_data.get('power_profile', []),
-                power_by_zone=template_data.get('power_by_zone', {}),
-                structure=template_data.get('structure', []),
-                scaling_factors=template_data.get('scaling_factors'),
-                version=template_data.get('version', 2),
-                created_at=now,
-                updated_at=now,
-            )
-            
-            db.add(template)
-            added_count += 1
-            print(f"  Added {template.workout_type} {duration}m")
+            scaling_factors = dict(template_data.get("scaling_factors") or {})
+            for key in (
+                "interval_count",
+                "work_duration_seconds",
+                "rest_duration_seconds",
+                "warmup_minutes",
+                "cooldown_minutes",
+                "default_power_level",
+                "default_cadence_rpm",
+                "cadence_by_zone",
+                "blocks",
+                "source_workout_ids",
+                "source_confidence",
+                "parser_versions",
+                "schema_version",
+            ):
+                if key in template_data:
+                    scaling_factors[key] = template_data[key]
+            scaling_factors.setdefault("template_version", artifact_version)
+
+            values = {
+                "workout_type": workout_type,
+                "name": name,
+                "description": template_data.get('description'),
+                "duration_minutes": duration,
+                "ftp_percentage": template_data.get('ftp_percentage', 1.0),
+                "power_profile": template_data.get('power_profile', []),
+                "power_by_zone": template_data.get('power_by_zone', {}),
+                "structure": template_data.get('structure', template_data.get("blocks", [])),
+                "scaling_factors": scaling_factors,
+                "version": template_data.get("template_version", artifact_version),
+                "updated_at": now,
+            }
+
+            if existing:
+                for key, value in values.items():
+                    setattr(existing, key, value)
+                updated_count += 1
+                print(f"  Upserted {workout_type} {duration}m (id={existing.id})")
+            else:
+                template = WorkoutTemplate(created_at=now, **values)
+                db.add(template)
+                added_count += 1
+                print(f"  Added {workout_type} {duration}m")
         
         # Commit all templates
-        if added_count > 0:
+        if added_count or updated_count or removed_count:
             db.commit()
-            print(f"\nSuccessfully seeded {added_count} templates")
+            print(
+                f"\nSuccessfully added {added_count}, updated {updated_count}, "
+                f"and removed {removed_count} templates"
+            )
         else:
             print("No new templates to add")
         

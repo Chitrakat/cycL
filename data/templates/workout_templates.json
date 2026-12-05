@@ -1,185 +1,135 @@
 {
   "metadata": {
-    "source_glob": "data\\processed\\*.json",
-    "template_version": 3,
-    "needs_review_count": 521
+    "source_glob": "/Users/schitrakar/Work/Coding/cycL/data/processed/*.json",
+    "template_version": 5,
+    "schema_version": 5,
+    "needs_review_count": 608
   },
   "templates": {
-    "Power": {
-      "25": {
-        "workout_type": "Power",
-        "duration_minutes": 25,
-        "interval_count": 6,
-        "work_duration_seconds": 60,
-        "rest_duration_seconds": 90,
-        "work_rest_ratio": "60:90",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "3/10",
-          "2/10",
-          "4/10",
-          "6/10",
-          "3/10",
-          "7/10",
-          "6/10",
-          "7/10",
-          "6/10",
-          "8/10",
-          "6/10",
-          "5/10",
-          "7/10",
-          "7/10",
-          "6/10",
-          "7/10",
-          "2/10",
-          "10/10",
-          "3/10",
-          "7/10",
-          "",
-          "3/10"
-        ],
-        "power_by_zone": {
-          "warmup": "3/10",
-          "main set": "7/10",
-          "recovery": "3/10",
-          "cooldown": "3/10"
-        }
-      },
-      "30": {
-        "workout_type": "Power",
-        "duration_minutes": 30,
-        "interval_count": 6,
-        "work_duration_seconds": 60,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "60:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "7/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "1/10",
-          "3/10",
-          "2/10",
-          "3/10",
-          "5/10",
-          "4/10",
-          "8/10",
-          "4/10",
-          "8/10",
-          "2/10",
-          "8/10",
-          "2/10",
-          "8/10",
-          "2/10",
-          "7/10",
-          "6/10",
-          "2/10",
-          "7/10",
-          "9/10",
-          "7/10",
-          "3/10",
-          "7/10",
-          "9/10",
-          "7/10",
-          "9/10",
-          "2/10",
-          "10/10",
-          "1/10"
-        ],
-        "power_by_zone": {
-          "warmup": "1/10",
-          "main set": "8/10",
-          "recovery": "2/10",
-          "cooldown": "1/10"
-        }
-      }
-    },
     "HIIT": {
-      "25": {
-        "workout_type": "HIIT",
-        "duration_minutes": 25,
-        "interval_count": 10,
-        "work_duration_seconds": 60,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "60:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "7/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "1/10",
-          "2/10",
-          "4/10",
-          "4/10",
-          "6/10",
-          "8/10",
-          "7/10",
-          "8/10",
-          "3/10",
-          "7/10",
-          "5/10",
-          "7/10",
-          "3/10",
-          "7/10",
-          "5/10",
-          "8/10",
-          "2/10",
-          "8/10",
-          "8/10",
-          "7/10",
-          "4/10",
-          "",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "1/10",
-          "main set": "7/10",
-          "recovery": "3/10",
-          "cooldown": "2/10"
-        }
-      },
       "30": {
+        "schema_version": 5,
+        "template_version": 5,
         "workout_type": "HIIT",
         "duration_minutes": 30,
         "interval_count": 8,
-        "work_duration_seconds": 90,
+        "work_duration_seconds": 64,
         "rest_duration_seconds": 120,
-        "work_rest_ratio": "90:120",
+        "work_rest_ratio": "64:120",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
-        "default_power_level": "7/10",
+        "default_power_level": "8/10",
         "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 70,
+            "target": 80,
+            "max": 90
+          },
+          "main set": {
+            "min": 75,
+            "target": 90,
+            "max": 110
+          },
+          "recovery": {
+            "min": 70,
+            "target": 80,
+            "max": 90
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 90
+          }
+        },
+        "source_workout_ids": [
+          "kyifymSXvNk",
+          "pH4ISSkJ4bw",
+          "DE5DYJGWDpU",
+          "CatAe9kXrp8",
+          "udQfbLzLAYE",
+          "W60jdR6ylRc",
+          "DJJ4YA684qg",
+          "Xor3DLlUwDk",
+          "xIGaVRXPQ-Y",
+          "V-HmspieYjE",
+          "SmUrDhmBe78",
+          "g7aFu8D7OZw",
+          "a22l-aeYhB0",
+          "V1ueaUFuTMg",
+          "3ap81sm30P8",
+          "wD-z-jGVXUY"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.95,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 70,
+              "target": 80,
+              "max": 90
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 64,
+            "recovery_duration_seconds": 120,
+            "cadence": {
+              "min": 75,
+              "target": 90,
+              "max": 110
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 120,
+            "cadence": {
+              "min": 70,
+              "target": 80,
+              "max": 90
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 90
+            }
+          }
+        ],
         "power_profile": [
           "2/10",
           "3/10",
           "6/10",
+          "6/10",
+          "7/10",
+          "6/10",
           "7/10",
           "7/10",
+          "7/10",
+          "6/10",
+          "9/10",
+          "7/10",
+          "9/10",
+          "7/10",
+          "9/10",
           "3/10",
           "7/10",
           "7/10",
-          "7/10",
-          "4/10",
-          "8/10",
-          "4/10",
-          "7/10",
-          "7/10",
-          "8/10",
-          "3/10",
-          "9/10",
-          "4/10",
-          "4/10",
-          "3/10",
+          "6/10",
+          "6/10",
           "7/10",
           "9/10",
           "7/10",
           "9/10",
           "7/10",
           "9/10",
-          "7/10",
+          "4/10",
           "9/10",
           "7/10",
           "9/10",
@@ -187,51 +137,129 @@
           "2/10"
         ],
         "power_by_zone": {
-          "warmup": "2/10",
+          "warmup": "3/10",
           "main set": "8/10",
           "recovery": "2/10",
           "cooldown": "2/10"
         }
       },
       "40": {
+        "schema_version": 5,
+        "template_version": 5,
         "workout_type": "HIIT",
         "duration_minutes": 40,
-        "interval_count": 12,
+        "interval_count": 13,
         "work_duration_seconds": 60,
         "rest_duration_seconds": 60,
         "work_rest_ratio": "60:60",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
-        "default_power_level": "4/10",
+        "default_power_level": "9/10",
         "default_cadence_rpm": 90,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 85,
+            "max": 90
+          },
+          "main set": {
+            "min": 80,
+            "target": 90,
+            "max": 100
+          },
+          "recovery": {
+            "min": 80,
+            "target": 90,
+            "max": 90
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 90
+          }
+        },
+        "source_workout_ids": [
+          "74DmqDy7vvE",
+          "PXamrwTAMvY",
+          "c-WAYVYmwc4",
+          "XAPUZHksyaw",
+          "7EK-lsQCSWk",
+          "DdRZyRoONuE",
+          "vNcY0mcq4PU",
+          "belCpDbmBF0",
+          "Tcw22Yph2u0",
+          "4u1G51P756U"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.95,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 85,
+              "max": 90
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 60,
+            "recovery_duration_seconds": 60,
+            "cadence": {
+              "min": 80,
+              "target": 90,
+              "max": 100
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 60,
+            "cadence": {
+              "min": 80,
+              "target": 90,
+              "max": 90
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 90
+            }
+          }
+        ],
         "power_profile": [
           "2/10",
-          "3/10",
-          "7/10",
-          "3/10",
-          "2/10",
-          "7/10",
-          "3/10",
-          "8/10",
-          "3/10",
-          "9/10",
-          "3/10",
-          "8/10",
-          "3/10",
-          "8/10",
-          "3/10",
+          "4/10",
           "6/10",
           "5/10",
-          "5/10",
           "3/10",
+          "7/10",
+          "7/10",
+          "8/10",
+          "7/10",
+          "8/10",
+          "3/10",
+          "8/10",
+          "6/10",
           "9/10",
           "3/10",
+          "6/10",
+          "7/10",
+          "6/10",
+          "6/10",
+          "7/10",
+          "5/10",
           "9/10",
           "2/10",
           "8/10",
           "3/10",
           "9/10",
-          "3/10",
+          "2/10",
           "9/10",
           "3/10",
           "9/10",
@@ -245,478 +273,342 @@
           "4/10"
         ],
         "power_by_zone": {
-          "warmup": "2/10",
+          "warmup": "3/10",
           "main set": "9/10",
-          "recovery": "3/10",
-          "cooldown": "2/10"
-        }
-      },
-      "50": {
-        "workout_type": "HIIT",
-        "duration_minutes": 50,
-        "interval_count": 10,
-        "work_duration_seconds": 120,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "120:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "7/10",
-        "default_cadence_rpm": 0,
-        "power_profile": [
-          "2/10",
-          "",
-          "2/10",
-          "7/10",
-          "2/10",
-          "",
-          "7/10",
-          "8/10",
-          "10/10",
-          "2/10",
-          "",
-          "7/10",
-          "8/10",
-          "10/10",
-          "2/10",
-          "",
-          "7/10",
-          "8/10",
-          "10/10",
-          "3/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "8/10",
-          "recovery": "2/10",
-          "cooldown": "2/10"
-        }
-      },
-      "35": {
-        "workout_type": "HIIT",
-        "duration_minutes": 35,
-        "interval_count": 14,
-        "work_duration_seconds": 90,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "90:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "7/10",
-        "default_cadence_rpm": 90,
-        "power_profile": [
-          "2/10",
-          "3/10",
-          "6/10",
-          "3/10",
-          "7/10",
-          "4/10",
-          "8/10",
-          "5/10",
-          "9/10",
-          "7/10",
-          "9/10",
-          "7/10",
-          "6/10",
-          "5/10",
-          "8/10",
-          "5/10",
-          "7/10",
-          "9/10",
-          "5/10",
-          "9/10",
-          "5/10",
-          "6/10",
-          "2/10",
-          "9/10",
-          "3/10",
-          "10/10",
-          "1/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "9/10",
-          "recovery": "3/10",
-          "cooldown": "2/10"
-        }
-      },
-      "49": {
-        "workout_type": "HIIT",
-        "duration_minutes": 49,
-        "interval_count": 14,
-        "work_duration_seconds": 120,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "120:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 0,
-        "power_profile": [
-          "2/10",
-          "4/10",
-          "6/10",
-          "8/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
-          "9/10",
-          "10/10",
-          "1/10",
-          "10/10",
-          "7/10",
-          "",
-          "1/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "9/10",
-          "recovery": "2/10",
-          "cooldown": "1/10"
-        }
-      },
-      "45": {
-        "workout_type": "HIIT",
-        "duration_minutes": 45,
-        "interval_count": 14,
-        "work_duration_seconds": 60,
-        "rest_duration_seconds": 153,
-        "work_rest_ratio": "60:153",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "2/10",
-          "6/10",
-          "4/10",
-          "6/10",
-          "4/10",
-          "6/10",
-          "8/10",
-          "10/10",
-          "8/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "6/10",
-          "9/10",
-          "10/10",
-          "8/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "6/10",
-          "9/10",
-          "10/10",
-          "8/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "8/10",
           "recovery": "3/10",
           "cooldown": "2/10"
         }
       },
       "20": {
+        "schema_version": 5,
+        "template_version": 5,
         "workout_type": "HIIT",
         "duration_minutes": 20,
-        "interval_count": 14,
+        "interval_count": 11,
         "work_duration_seconds": 60,
         "rest_duration_seconds": 60,
         "work_rest_ratio": "60:60",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
-        "default_power_level": "6/10",
+        "default_power_level": "7/10",
         "default_cadence_rpm": 90,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 85,
+            "max": 90
+          },
+          "main set": {
+            "min": 60,
+            "target": 90,
+            "max": 105
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 90
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 90
+          }
+        },
+        "source_workout_ids": [
+          "TO1h5fbOLAA",
+          "Xjr4VrBO-zs",
+          "39JMWTouY5I",
+          "KOBa3W7EaLU",
+          "C9TBzwhwyPg"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.85,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 85,
+              "max": 90
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 60,
+            "recovery_duration_seconds": 60,
+            "cadence": {
+              "min": 60,
+              "target": 90,
+              "max": 105
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 60,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 90
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 90
+            }
+          }
+        ],
         "power_profile": [
           "2/10",
-          "3/10",
-          "5/10",
-          "6/10",
-          "5/10",
+          "2/10",
           "4/10",
-          "7/10",
-          "6/10",
-          "6/10",
           "5/10",
-          "10/10",
           "6/10",
-          "9/10",
+          "6/10",
+          "7/10",
           "8/10",
           "6/10",
-          "4/10",
+          "7/10",
+          "8/10",
           "7/10",
           "6/10",
+          "7/10",
+          "5/10",
           "6/10",
-          "3/10",
+          "4/10",
           "8/10",
+          "8/10",
+          "6/10",
+          "7/10",
           "10/10",
-          "3/10"
+          "2/10"
         ],
         "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "8/10",
-          "recovery": "2/10",
+          "warmup": "3/10",
+          "main set": "7/10",
+          "recovery": "3/10",
           "cooldown": "2/10"
         }
-      },
-      "32": {
-        "workout_type": "HIIT",
-        "duration_minutes": 32,
-        "interval_count": 14,
-        "work_duration_seconds": 105,
-        "rest_duration_seconds": 60,
-        "work_rest_ratio": "105:60",
+      }
+    },
+    "Power": {
+      "20": {
+        "schema_version": 5,
+        "template_version": 5,
+        "workout_type": "Power",
+        "duration_minutes": 20,
+        "interval_count": 6,
+        "work_duration_seconds": 60,
+        "rest_duration_seconds": 90,
+        "work_rest_ratio": "60:90",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
         "default_power_level": "7/10",
         "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 80,
+            "target": 100,
+            "max": 100
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "EOwiGfISjX0",
+          "5nwxi58BiaQ",
+          "20HsAlwtg3Y"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.75,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 60,
+            "recovery_duration_seconds": 90,
+            "cadence": {
+              "min": 80,
+              "target": 100,
+              "max": 100
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 90,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
         "power_profile": [
-          "",
-          "1/10",
           "3/10",
-          "",
-          "3/10",
+          "2/10",
+          "4/10",
           "6/10",
           "3/10",
           "7/10",
-          "10/10",
+          "6/10",
           "7/10",
-          "10/10",
+          "6/10",
+          "8/10",
+          "6/10",
+          "5/10",
           "7/10",
-          "10/10",
           "7/10",
+          "6/10",
+          "7/10",
+          "2/10",
           "10/10",
           "3/10",
           "7/10",
-          "10/10",
-          "7/10",
-          "10/10",
-          "7/10",
-          "10/10",
-          "7/10",
-          "10/10",
-          "7/10",
+          "",
           "3/10"
         ],
         "power_by_zone": {
-          "warmup": "",
+          "warmup": "3/10",
           "main set": "7/10",
           "recovery": "3/10",
           "cooldown": "3/10"
         }
       },
-      "26": {
-        "workout_type": "HIIT",
-        "duration_minutes": 26,
-        "interval_count": 12,
+      "30": {
+        "schema_version": 5,
+        "template_version": 5,
+        "workout_type": "Power",
+        "duration_minutes": 30,
+        "interval_count": 6,
         "work_duration_seconds": 60,
         "rest_duration_seconds": 120,
         "work_rest_ratio": "60:120",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
-        "default_power_level": "7/10",
+        "default_power_level": "8/10",
         "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 80,
+            "target": 80,
+            "max": 100
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "2P1QPv7dERc",
+          "WmlcAORMk9Y"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.7,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 60,
+            "recovery_duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 100
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
         "power_profile": [
-          "3/10",
-          "4/10",
-          "7/10",
-          "8/10",
-          "2/10",
-          "",
-          "7/10",
-          "",
-          "7/10",
           "1/10",
-          "9/10",
-          "7/10",
-          "9/10",
-          "7/10",
-          "1/10",
-          "6/10",
-          "7/10",
-          "8/10",
-          "10/10",
-          "1/10"
-        ],
-        "power_by_zone": {
-          "warmup": "3/10",
-          "main set": "7/10",
-          "recovery": "1/10",
-          "cooldown": "1/10"
-        }
-      },
-      "29": {
-        "workout_type": "HIIT",
-        "duration_minutes": 29,
-        "interval_count": 7,
-        "work_duration_seconds": 60,
-        "rest_duration_seconds": 60,
-        "work_rest_ratio": "60:60",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "3/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
+          "3/10",
           "2/10",
           "3/10",
-          "",
-          "2/10",
-          "",
-          "7/10",
-          "9/10",
-          "2/10",
-          "7/10",
-          "",
-          "9/10",
-          "1/10",
-          "9/10",
-          "6/10",
-          "9/10",
-          "2/10",
-          "3/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "9/10",
-          "recovery": "2/10",
-          "cooldown": "2/10"
-        }
-      }
-    },
-    "Cadence": {
-      "25": {
-        "workout_type": "Cadence",
-        "duration_minutes": 25,
-        "interval_count": 12,
-        "work_duration_seconds": 30,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "30:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 82,
-        "power_profile": [
-          "2/10",
-          "3/10",
-          "6/10",
-          "3/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
+          "5/10",
           "4/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
+          "8/10",
           "4/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "4/10",
+          "8/10",
+          "2/10",
+          "8/10",
+          "2/10",
+          "8/10",
+          "2/10",
           "7/10",
+          "6/10",
           "2/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "6/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "6/10",
-          "recovery": "2/10",
-          "cooldown": "2/10"
-        }
-      }
-    },
-    "Sweet Spot": {
-      "30": {
-        "workout_type": "Sweet Spot",
-        "duration_minutes": 30,
-        "interval_count": 4,
-        "work_duration_seconds": 120,
-        "rest_duration_seconds": 60,
-        "work_rest_ratio": "120:60",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "2/10",
-          "4/10",
-          "6/10",
-          "7/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "2/10",
-          "6/10",
-          "8/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "2/10",
-          "main set": "6/10",
-          "recovery": "2/10",
-          "cooldown": "2/10"
-        }
-      }
-    },
-    "VO2max": {
-      "33": {
-        "workout_type": "VO2max",
-        "duration_minutes": 33,
-        "interval_count": 8,
-        "work_duration_seconds": 120,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "120:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "7/10",
-        "default_cadence_rpm": 90,
-        "power_profile": [
-          "",
-          "2/10",
-          "3/10",
-          "4/10",
-          "6/10",
-          "8/10",
-          "3/10",
           "7/10",
           "9/10",
           "7/10",
@@ -724,48 +616,6 @@
           "7/10",
           "9/10",
           "7/10",
-          "3/10",
-          "3/10",
-          "7/10",
-          "9/10",
-          "7/10",
-          "3/10"
-        ],
-        "power_by_zone": {
-          "warmup": "",
-          "main set": "7/10",
-          "recovery": "3/10",
-          "cooldown": "3/10"
-        }
-      },
-      "30": {
-        "workout_type": "VO2max",
-        "duration_minutes": 30,
-        "interval_count": 8,
-        "work_duration_seconds": 120,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "120:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "6/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "3/10",
-          "4/10",
-          "6/10",
-          "3/10",
-          "6/10",
-          "8/10",
-          "3/10",
-          "",
-          "7/10",
-          "",
-          "8/10",
-          "",
-          "9/10",
-          "2/10",
-          "9/10",
-          "2/10",
           "9/10",
           "2/10",
           "10/10",
@@ -780,37 +630,9 @@
       }
     },
     "Zone 2": {
-      "35": {
-        "workout_type": "Zone 2",
-        "duration_minutes": 35,
-        "interval_count": 1,
-        "work_duration_seconds": 590,
-        "rest_duration_seconds": 120,
-        "work_rest_ratio": "590:120",
-        "warmup_minutes": 5,
-        "cooldown_minutes": 5,
-        "default_power_level": "3/10",
-        "default_cadence_rpm": 80,
-        "power_profile": [
-          "",
-          "2/10",
-          "3/10",
-          "4/10",
-          "6/10",
-          "2/10",
-          "8/10",
-          "2/10",
-          "8/10",
-          "2/10"
-        ],
-        "power_by_zone": {
-          "warmup": "",
-          "main set": "8/10",
-          "recovery": "2/10",
-          "cooldown": "2/10"
-        }
-      },
       "30": {
+        "schema_version": 5,
+        "template_version": 5,
         "workout_type": "Zone 2",
         "duration_minutes": 30,
         "interval_count": 1,
@@ -819,27 +641,445 @@
         "work_rest_ratio": "240:120",
         "warmup_minutes": 5,
         "cooldown_minutes": 5,
-        "default_power_level": "4/10",
+        "default_power_level": "6/10",
         "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 80,
+            "target": 80,
+            "max": 90
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "PjnNeqS_Yh8",
+          "Ndia-ql47Yc"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.7,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 240,
+            "recovery_duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 90
+            },
+            "repeated": false
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
         "power_profile": [
           "2/10",
+          "3/10",
           "4/10",
+          "3/10",
           "6/10",
-          "2/10",
-          "6/10",
-          "4/10",
-          "6/10",
-          "4/10",
-          "6/10",
-          "4/10",
+          "3/10",
+          "7/10",
+          "3/10",
+          "7/10",
+          "3/10",
           "6/10",
           "4/10",
           "2/10"
         ],
         "power_by_zone": {
-          "warmup": "2/10",
+          "warmup": "3/10",
           "main set": "6/10",
           "recovery": "4/10",
+          "cooldown": "2/10"
+        }
+      }
+    },
+    "Cadence": {
+      "20": {
+        "schema_version": 5,
+        "template_version": 5,
+        "workout_type": "Cadence",
+        "duration_minutes": 20,
+        "interval_count": 12,
+        "work_duration_seconds": 30,
+        "rest_duration_seconds": 120,
+        "work_rest_ratio": "30:120",
+        "warmup_minutes": 5,
+        "cooldown_minutes": 5,
+        "default_power_level": "6/10",
+        "default_cadence_rpm": 82,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 60,
+            "target": 90,
+            "max": 110
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "4YHC0MVCg0c",
+          "xAUkHJOAdLY"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.7,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 30,
+            "recovery_duration_seconds": 120,
+            "cadence": {
+              "min": 60,
+              "target": 90,
+              "max": 110
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
+        "power_profile": [
+          "2/10",
+          "3/10",
+          "6/10",
+          "3/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "4/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "4/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "4/10",
+          "7/10",
+          "2/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "6/10",
+          "2/10"
+        ],
+        "power_by_zone": {
+          "warmup": "3/10",
+          "main set": "6/10",
+          "recovery": "2/10",
+          "cooldown": "2/10"
+        }
+      }
+    },
+    "Sweet Spot": {
+      "30": {
+        "schema_version": 5,
+        "template_version": 5,
+        "workout_type": "Sweet Spot",
+        "duration_minutes": 30,
+        "interval_count": 4,
+        "work_duration_seconds": 120,
+        "rest_duration_seconds": 60,
+        "work_rest_ratio": "120:60",
+        "warmup_minutes": 5,
+        "cooldown_minutes": 5,
+        "default_power_level": "6/10",
+        "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "br5q9MrVVeU"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.65,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 120,
+            "recovery_duration_seconds": 60,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 60,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
+        "power_profile": [
+          "2/10",
+          "4/10",
+          "6/10",
+          "7/10",
+          "2/10",
+          "6/10",
+          "8/10",
+          "2/10",
+          "6/10",
+          "8/10",
+          "2/10",
+          "6/10",
+          "8/10",
+          "2/10",
+          "6/10",
+          "8/10",
+          "2/10"
+        ],
+        "power_by_zone": {
+          "warmup": "3/10",
+          "main set": "6/10",
+          "recovery": "2/10",
+          "cooldown": "2/10"
+        }
+      }
+    },
+    "VO2max": {
+      "30": {
+        "schema_version": 5,
+        "template_version": 5,
+        "workout_type": "VO2max",
+        "duration_minutes": 30,
+        "interval_count": 8,
+        "work_duration_seconds": 120,
+        "rest_duration_seconds": 120,
+        "work_rest_ratio": "120:120",
+        "warmup_minutes": 5,
+        "cooldown_minutes": 5,
+        "default_power_level": "7/10",
+        "default_cadence_rpm": 80,
+        "cadence_by_zone": {
+          "warmup": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "main set": {
+            "min": 80,
+            "target": 90,
+            "max": 90
+          },
+          "recovery": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          },
+          "cooldown": {
+            "min": 80,
+            "target": 80,
+            "max": 80
+          }
+        },
+        "source_workout_ids": [
+          "wPOcEj5x59w",
+          "ksmjvCOSYnI"
+        ],
+        "parser_versions": [],
+        "source_confidence": 0.7,
+        "blocks": [
+          {
+            "role": "warmup",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "main_set",
+            "work_duration_seconds": 120,
+            "recovery_duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 90,
+              "max": 90
+            },
+            "repeated": true
+          },
+          {
+            "role": "recovery",
+            "duration_seconds": 120,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          },
+          {
+            "role": "cooldown",
+            "duration_seconds": 300,
+            "cadence": {
+              "min": 80,
+              "target": 80,
+              "max": 80
+            }
+          }
+        ],
+        "power_profile": [
+          "3/10",
+          "3/10",
+          "4/10",
+          "3/10",
+          "6/10",
+          "8/10",
+          "3/10",
+          "7/10",
+          "8/10",
+          "7/10",
+          "5/10",
+          "7/10",
+          "9/10",
+          "4/10",
+          "6/10",
+          "2/10",
+          "8/10",
+          "5/10",
+          "8/10",
+          "2/10"
+        ],
+        "power_by_zone": {
+          "warmup": "3/10",
+          "main set": "7/10",
+          "recovery": "3/10",
           "cooldown": "2/10"
         }
       }

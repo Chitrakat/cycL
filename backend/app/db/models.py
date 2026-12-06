@@ -48,7 +48,7 @@ class GeneratedWorkout(Base):
     template_id = Column(Integer, index=True, nullable=False)
     workout_type = Column(String(50), index=True, nullable=False)
     duration_minutes = Column(Integer, nullable=False)
-    ftp = Column(Integer, nullable=False)  # User's FTP in watts
+    ftp = Column(Integer, nullable=True)  # Legacy compatibility column
     fitness_level = Column(String(20), nullable=False)  # beginner, intermediate, advanced
     scaling_type = Column(String(50), nullable=True)  # HIIT, Zone2, SweetSpot, etc.
     power_profile = Column(JSON, nullable=False)  # Personalized power levels

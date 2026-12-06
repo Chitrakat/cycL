@@ -18,16 +18,13 @@ class WorkoutSegment(BaseModel):
     duration_seconds: int = Field(..., gt=0)
     rpe: float | None = Field(None, ge=0, le=10)
     training_zone: str | None = None
-    target_ftp_percent_min: float | None = None
-    target_ftp_percent_max: float | None = None
-    target_watts_min: int | None = Field(None, ge=0)
-    target_watts_max: int | None = Field(None, ge=0)
+    target_intensity_percent_min: float | None = Field(None, ge=0, le=200)
+    target_intensity_percent_max: float | None = Field(None, ge=0, le=200)
     cadence_rpm_min: float | None = Field(None, ge=40, le=140)
     cadence_rpm_max: float | None = Field(None, ge=40, le=140)
     cadence_rpm: float | None = None
     power_level: str | None = None
     intensity_level: float | None = None
-    power_watts: int | None = Field(None, ge=0)
     recovery_after_seconds: int | None = Field(None, gt=0)
     source: dict[str, Any] = Field(default_factory=dict)
 
@@ -57,10 +54,8 @@ class WorkoutSegment(BaseModel):
                 "duration_seconds": 60,
                 "rpe": 8,
                 "training_zone": "VO2max",
-                "target_ftp_percent_min": 105,
-                "target_ftp_percent_max": 115,
-                "target_watts_min": 252,
-                "target_watts_max": 276,
+                "target_intensity_percent_min": 105,
+                "target_intensity_percent_max": 115,
                 "cadence_rpm_min": 90,
                 "cadence_rpm_max": 100,
             }
@@ -134,20 +129,11 @@ class GeneratedWorkoutCreate(BaseModel):
 
     template_id: int = Field(..., gt=0)
     duration_minutes: int = Field(..., description="Requested duration in minutes")
-    ftp: int = Field(..., gt=0, le=500)  # User's FTP in watts
     fitness_level: str = Field("intermediate", pattern="^(beginner|intermediate|advanced)$")
     scaling_type: str | None = Field(
         None, pattern="^(easy|medium|hard)$", description="Requested workout difficulty"
     )
     user_id: str | None = None
-
-    @field_validator("ftp")
-    @classmethod
-    def validate_ftp(cls, v: int) -> int:
-        """Validate FTP value."""
-        if not (50 <= v <= 500):
-            raise ValueError("FTP must be between 50 and 500 watts")
-        return v
 
     @field_validator("duration_minutes")
     @classmethod
@@ -170,7 +156,6 @@ class GeneratedWorkoutResponse(BaseModel):
     schema_version: int | None = None
     workout_type: str
     duration_minutes: int
-    ftp: int
     fitness_level: str
     scaling_type: str | None
     power_profile: list[float]

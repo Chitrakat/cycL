@@ -27,8 +27,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "HIIT": {
         "work": 60,
         "recovery": 75,
-        "ftp": (105, 115),
-        "peak_ftp": (112, 125),
+        "intensity": (105, 115),
+        "peak_intensity": (112, 125),
         "cadence": (90, 100),
         "rpe": 8.0,
         "training_zone": "VO2max",
@@ -37,8 +37,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "VO2max": {
         "work": 180,
         "recovery": 180,
-        "ftp": (105, 112),
-        "peak_ftp": (110, 118),
+        "intensity": (105, 112),
+        "peak_intensity": (110, 118),
         "cadence": (85, 95),
         "rpe": 8.0,
         "training_zone": "VO2max",
@@ -47,8 +47,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "Sweet Spot": {
         "work": 480,
         "recovery": 180,
-        "ftp": (88, 94),
-        "peak_ftp": (92, 96),
+        "intensity": (88, 94),
+        "peak_intensity": (92, 96),
         "cadence": (85, 95),
         "rpe": 6.5,
         "training_zone": "Sweet Spot",
@@ -57,8 +57,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "Power": {
         "work": 25,
         "recovery": 95,
-        "ftp": (120, 145),
-        "peak_ftp": (130, 160),
+        "intensity": (120, 145),
+        "peak_intensity": (130, 160),
         "cadence": (55, 70),
         "rpe": 9.0,
         "training_zone": "Neuromuscular",
@@ -67,8 +67,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "Cadence": {
         "work": 90,
         "recovery": 90,
-        "ftp": (68, 78),
-        "peak_ftp": (76, 86),
+        "intensity": (68, 78),
+        "peak_intensity": (76, 86),
         "cadence": (70, 110),
         "rpe": 5.0,
         "training_zone": "Endurance",
@@ -77,8 +77,8 @@ TYPE_POLICIES: dict[str, dict[str, Any]] = {
     "Zone 2": {
         "work": 420,
         "recovery": 90,
-        "ftp": (65, 75),
-        "peak_ftp": (76, 82),
+        "intensity": (65, 75),
+        "peak_intensity": (76, 82),
         "cadence": (82, 92),
         "rpe": 4.5,
         "training_zone": "Endurance",
@@ -121,7 +121,7 @@ def plan_workout(
             block_id=f"{workout_type.lower()}-cooldown",
             repetition=1,
             duration_seconds=cooldown_seconds,
-            ftp_range=(40, 55),
+            intensity_range=(40, 55),
             rpe=2.0,
             cadence_range=(65, 80),
             training_zone="Recovery",
@@ -159,13 +159,13 @@ def _progressive_warmup(total_seconds: int) -> list[dict[str, Any]]:
             block_id=block_id,
             repetition=index,
             duration_seconds=duration,
-            ftp_range=ftp_range,
+            intensity_range=intensity_range,
             rpe=rpe,
             cadence_range=cadence_range,
             training_zone=training_zone,
             inferred=True,
         )
-        for index, ((role, block_id, ftp_range, rpe, cadence_range, training_zone), duration) in enumerate(
+        for index, ((role, block_id, intensity_range, rpe, cadence_range, training_zone), duration) in enumerate(
             zip(phases, allocations), start=1
         )
     ]
@@ -210,7 +210,7 @@ def _type_blocks(
             interval_cadence = work_cadence
             role = "main_set"
         current_work_range = _scaled_range(
-            policy["peak_ftp"] if is_peak else policy["ftp"],
+            policy["peak_intensity"] if is_peak else policy["intensity"],
             difficulty.intensity_scale,
         )
         if not is_peak:
@@ -222,7 +222,7 @@ def _type_blocks(
                 block_id=f"{workout_type.lower().replace(' ', '-')}-{repetition}",
                 repetition=repetition,
                 duration_seconds=work_seconds,
-                ftp_range=current_work_range,
+                intensity_range=current_work_range,
                 rpe=min(10.0, float(policy["rpe"]) + (0.5 if is_peak else 0)),
                 cadence_range=interval_cadence,
                 training_zone=policy["training_zone"],
@@ -236,7 +236,7 @@ def _type_blocks(
                 block_id=f"{workout_type.lower().replace(' ', '-')}-recovery-{repetition}",
                 repetition=repetition,
                 duration_seconds=rest_seconds,
-                ftp_range=rest_range,
+                intensity_range=rest_range,
                 rpe=2.0,
                 cadence_range=_recovery_cadence(interval_cadence),
                 training_zone="Recovery",
@@ -252,14 +252,14 @@ def _segment(
     block_id: str,
     repetition: int,
     duration_seconds: int,
-    ftp_range: tuple[float, float],
+    intensity_range: tuple[float, float],
     rpe: float,
     cadence_range: tuple[float, float],
     training_zone: str,
     inferred: bool,
     recovery_after_seconds: int | None = None,
 ) -> dict[str, Any]:
-    minimum_ftp, maximum_ftp = ftp_range
+    minimum_intensity, maximum_intensity = intensity_range
     cadence_minimum, cadence_maximum = cadence_range
     midpoint_rpm = round((cadence_minimum + cadence_maximum) / 2)
     legacy_zone = {
@@ -276,8 +276,8 @@ def _segment(
         "duration_seconds": max(1, int(duration_seconds)),
         "rpe": round(rpe, 1),
         "training_zone": training_zone,
-        "target_ftp_percent_min": round(minimum_ftp, 1),
-        "target_ftp_percent_max": round(maximum_ftp, 1),
+        "target_intensity_percent_min": round(minimum_intensity, 1),
+        "target_intensity_percent_max": round(maximum_intensity, 1),
         "cadence_rpm_min": cadence_minimum,
         "cadence_rpm_max": cadence_maximum,
         "cadence_rpm": midpoint_rpm,
@@ -297,7 +297,7 @@ def _segment(
 def _power_ranges(
     policy: dict[str, Any], difficulty: DifficultyPolicy
 ) -> tuple[tuple[float, float], tuple[float, float]]:
-    work = _scaled_range(policy["ftp"], difficulty.intensity_scale)
+    work = _scaled_range(policy["intensity"], difficulty.intensity_scale)
     rest_intensity = (45, 58) if policy["training_zone"] != "Neuromuscular" else (40, 52)
     return work, rest_intensity
 

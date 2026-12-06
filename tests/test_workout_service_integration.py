@@ -63,14 +63,13 @@ def test_service_persists_valid_versioned_workout_once():
     template = _template(session)
 
     result = WorkoutService(session).generate_workout(
-        user_ftp=240,
         duration_minutes=30,
         template_id=template.id,
         fitness_level="intermediate",
         scaling_type="hard",
     )
 
-    assert result["ftp"] == 240
+    assert "ftp" not in result
     assert result["template_id"] == template.id
     assert result["template_version"] == 5
     assert result["generation_version"] == "2.0.0"
@@ -96,7 +95,6 @@ def test_service_rejects_duration_mismatch_without_persistence():
 
     try:
         WorkoutService(session).generate_workout(
-            user_ftp=240,
             duration_minutes=20,
             template_id=template.id,
         )
@@ -156,7 +154,6 @@ def test_service_rejects_stale_template_versions():
 
     try:
         WorkoutService(session).generate_workout(
-            user_ftp=240,
             duration_minutes=30,
             template_id=template.id,
         )

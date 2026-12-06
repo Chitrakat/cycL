@@ -124,29 +124,6 @@ export function GenerateWorkoutModal({
           </div>
 
           <label className="block rounded-xl bg-[#26282d] p-3 text-sm text-cy-muted">
-            <span className="flex items-center justify-between">
-              <span>Rider FTP</span>
-              <span className="text-xs">Used for every difficulty</span>
-            </span>
-            <span className="mt-2 flex items-center gap-2">
-              <input
-                type="number"
-                min={50}
-                max={500}
-                step={1}
-                value={state.ftp}
-                onChange={(event) => {
-                  const ftp = Number(event.target.value);
-                  if (Number.isFinite(ftp)) onStateChange({ ...state, ftp });
-                }}
-                className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-lg text-cy-text outline-none focus:border-cy-orange"
-                aria-label="Rider FTP in watts"
-              />
-              <span className="text-lg font-bold text-cy-text">W</span>
-            </span>
-          </label>
-
-          <label className="block rounded-xl bg-[#26282d] p-3 text-sm text-cy-muted">
             Fitness profile
             <select
               value={state.fitnessLevel}
@@ -198,9 +175,7 @@ export function GenerateWorkoutModal({
               loading ||
               !generatedSession &&
                 (!state.workoutType ||
-                  !durations.length ||
-                  state.ftp < 50 ||
-                  state.ftp > 500)
+                  !durations.length)
             }
             className="mt-2 w-full rounded-full bg-cy-orange px-4 py-3 text-lg font-bold text-black transition hover:brightness-110 disabled:opacity-50"
           >
@@ -225,7 +200,7 @@ function WorkoutOverview({ session }: { session: WorkoutSession }) {
       <div className="mt-2 flex items-end justify-between gap-3">
         <div>
           <h4 className="text-xl font-bold text-cy-text">{session.workoutType}</h4>
-          <p className="text-sm text-cy-muted">{session.durationMinutes} min at {session.ftp} W FTP</p>
+          <p className="text-sm text-cy-muted">{session.durationMinutes} min · {session.fitnessLevel}</p>
         </div>
         <span className="text-sm text-cy-muted">{session.segments.length} phases</span>
       </div>
@@ -237,7 +212,7 @@ function WorkoutOverview({ session }: { session: WorkoutSession }) {
               <span className="text-cy-muted">{formatClock(segment.durationSeconds)}</span>
             </div>
             <p className="mt-1 text-cy-muted">
-              {formatWatts(segment.targetWattsMin, segment.targetWattsMax)}
+              {formatIntensity(segment.targetIntensityPercentMin, segment.targetIntensityPercentMax)}
               {" · "}
               {formatCadence(segment.cadenceRpmMin, segment.cadenceRpmMax)}
             </p>
@@ -262,12 +237,13 @@ function formatClock(seconds: number) {
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function formatWatts(min: number | null, max: number | null) {
-  if (min === null || max === null) return "Watts unavailable";
-  return min === max ? `${min} W` : `${min}–${max} W`;
+function formatIntensity(min: number | null, max: number | null) {
+  if (min === null || max === null) return "Intensity unavailable";
+  return min === max ? `${min}% FTP` : `${min}–${max}% FTP`;
 }
 
 function formatCadence(min: number | null, max: number | null) {
   if (min === null || max === null) return "Cadence unavailable";
-  return min === max ? `${min} rpm` : `${min}–${max} rpm`;
+  const target = Math.round((min + max) / 2);
+  return min === max ? `${target} rpm` : `${target} rpm (${min}–${max})`;
 }

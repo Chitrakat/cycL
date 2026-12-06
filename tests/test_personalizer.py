@@ -3,21 +3,20 @@ from __future__ import annotations
 from generators.personalizer import personalize
 
 
-def test_personalize_uses_explicit_ftp_range_without_reducing_ftp():
+def test_personalize_preserves_explicit_relative_intensity_range():
     intervals = [
         {
             "duration_seconds": 60,
-            "target_ftp_percent_min": 100,
-            "target_ftp_percent_max": 110,
+            "target_intensity_percent_min": 100,
+            "target_intensity_percent_max": 110,
             "cadence_rpm": 90,
             "role": "main_set",
         }
     ]
-    beginner = personalize([dict(intervals[0])], user_ftp=200, fitness_level="beginner")[0]
-    advanced = personalize([dict(intervals[0])], user_ftp=200, fitness_level="advanced")[0]
-    assert beginner["target_watts_min"] == advanced["target_watts_min"] == 200
-    assert beginner["target_watts_max"] == advanced["target_watts_max"] == 220
-    assert beginner["duration_seconds"] == advanced["duration_seconds"] == 60
+    result = personalize([dict(intervals[0])])[0]
+    assert result["target_intensity_percent_min"] == 100
+    assert result["target_intensity_percent_max"] == 110
+    assert not any("ftp" in key or "watts" in key for key in result)
 
 
 def test_warmup_intensity_is_clamped_for_all_fitness_levels():
@@ -32,12 +31,12 @@ def test_warmup_intensity_is_clamped_for_all_fitness_levels():
                 "zone": "warmup",
             }
         ]
-        result = personalize(intervals, user_ftp=250, fitness_level=level)
+        result = personalize(intervals)
         assert 1.0 <= float(result[0]["intensity_level"]) <= 4.0
         assert result[0]["power_level"] in {"1/10", "2/10", "3/10", "4/10"}
 
 
-def test_warmup_watts_not_scaled_by_difficulty():
+def test_warmup_has_no_rider_specific_power_values():
     base_interval = {
         "duration_seconds": 300,
         "power_level": "4/10",
@@ -46,6 +45,5 @@ def test_warmup_watts_not_scaled_by_difficulty():
         "zone": "warmup",
     }
 
-    beginner = personalize([dict(base_interval)], user_ftp=250, fitness_level="beginner")[0]
-    advanced = personalize([dict(base_interval)], user_ftp=250, fitness_level="advanced")[0]
-    assert beginner["power_watts"] == advanced["power_watts"]
+    result = personalize([dict(base_interval)])[0]
+    assert not any("watts" in key or "ftp" in key for key in result)

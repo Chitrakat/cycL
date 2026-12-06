@@ -6,7 +6,6 @@ export interface WorkoutPickerState {
   durationMinutes: number;
   workoutType: string;
   difficulty: Difficulty;
-  ftp: number;
   fitnessLevel: "beginner" | "intermediate" | "advanced";
 }
 
@@ -17,7 +16,6 @@ export interface WorkoutSession {
   generationVersion: string | null;
   workoutType: string;
   durationMinutes: number;
-  ftp: number;
   fitnessLevel: "beginner" | "intermediate" | "advanced";
   powerProfile: number[];
   segments: WorkoutSegment[];
@@ -31,10 +29,8 @@ export interface WorkoutSegment {
   rpe: number | null;
   trainingZone: string | null;
   displayZone: number | null;
-  targetFtpPercentMin: number | null;
-  targetFtpPercentMax: number | null;
-  targetWattsMin: number | null;
-  targetWattsMax: number | null;
+  targetIntensityPercentMin: number | null;
+  targetIntensityPercentMax: number | null;
   cadenceRpmMin: number | null;
   cadenceRpmMax: number | null;
   confidence: number | null;

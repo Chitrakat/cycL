@@ -19,7 +19,7 @@ TEMPLATE = {
 
 def _valid_workout():
     return WorkoutGenerator().generate_from_template(
-        TEMPLATE, 20, "HIIT", 250, "intermediate", strict=False
+        TEMPLATE, 20, "HIIT", "intermediate", strict=False
     )
 
 

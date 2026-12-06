@@ -62,7 +62,6 @@ class WorkoutService:
 
     def generate_workout(
         self,
-        user_ftp: int,
         workout_type: str | None = None,
         duration_minutes: int | None = None,
         fitness_level: str = "intermediate",
@@ -75,7 +74,6 @@ class WorkoutService:
         Args:
             workout_type: Type of workout (e.g., "HIIT", "Zone 2")
             duration_minutes: Duration in minutes
-            user_ftp: User's functional threshold power in watts
             fitness_level: Fitness level ("beginner", "intermediate", "advanced")
             user_id: Optional user identifier
             scaling_type: Optional scaling type for the workout
@@ -88,14 +86,13 @@ class WorkoutService:
             - duration_minutes: Duration in minutes
             - power_profile: List of power levels
             - segments: Detailed workout segments
-            - ftp: User's FTP used for generation
 
         Raises:
             ValueError: If template not found or generation fails
         """
         logger.info(
             f"Generating workout request type={workout_type} duration={duration_minutes} "
-            f"(FTP: {user_ftp}W, Level: {fitness_level})"
+            f"(Level: {fitness_level})"
         )
 
         # Get template from database, preferring an explicit template_id.
@@ -143,7 +140,6 @@ class WorkoutService:
                 template=generator_template,
                 duration=resolved_duration,
                 workout_type=resolved_workout_type,
-                user_ftp=user_ftp,
                 fitness_level=fitness_level,
                 template_id=template.id,
                 strict=True,
@@ -190,7 +186,6 @@ class WorkoutService:
                 template_id=template.id,
                 workout_type=resolved_workout_type,
                 duration_minutes=resolved_duration,
-                ftp=user_ftp,
                 fitness_level=fitness_level,
                 scaling_type=scaling_type,
                 power_profile=power_profile,

@@ -1,7 +1,7 @@
 import type { WorkoutSegment, WorkoutSession } from "../types";
 
 const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.trim();
-const rawApiBase = (configuredApiBase || "http://localhost:8000/api/v1").replace(/\/+$/, "");
+const rawApiBase = (configuredApiBase || "/api/v1").replace(/\/+$/, "");
 const API_BASE = rawApiBase.endsWith("/workouts") ? rawApiBase : `${rawApiBase}/workouts`;
 
 interface TypesResponse {
@@ -26,7 +26,6 @@ interface TemplateOption {
 interface GeneratePayload {
   template_id: number;
   duration_minutes: number;
-  ftp: number;
   fitness_level: "beginner" | "intermediate" | "advanced";
   scaling_type: "easy" | "medium" | "hard";
 }
@@ -76,14 +75,12 @@ export async function generateWorkoutFromBackend(
   workoutType: string,
   durationMinutes: number,
   difficulty: "easy" | "medium" | "hard",
-  ftp: number,
   fitnessLevel: "beginner" | "intermediate" | "advanced",
 ): Promise<WorkoutSession> {
   const templateId = await findTemplateId(workoutType, durationMinutes);
   const payload: GeneratePayload = {
     template_id: templateId,
     duration_minutes: durationMinutes,
-    ftp,
     fitness_level: fitnessLevel,
     scaling_type: difficulty,
   };
@@ -100,7 +97,6 @@ export async function generateWorkoutFromBackend(
   const id = positiveNumber(json.id, "workout id");
   const responseType = nonEmptyString(json.workout_type, "workout type");
   const responseDuration = positiveInteger(json.duration_minutes, "workout duration");
-  const responseFtp = positiveNumber(json.ftp, "workout FTP");
   const responseFitness = json.fitness_level;
   if (
     responseFitness !== "beginner" &&
@@ -110,7 +106,7 @@ export async function generateWorkoutFromBackend(
     throw new ApiError("The generated workout has an invalid fitness profile. Please retry.");
   }
 
-  const segments = normalizeSegments(json.segments, responseFtp);
+  const segments = normalizeSegments(json.segments);
   const powerProfile = normalizePowerProfile(json.power_profile);
   const metadata = isRecord(json.workout_metadata) ? json.workout_metadata : {};
 
@@ -121,7 +117,6 @@ export async function generateWorkoutFromBackend(
     generationVersion: optionalString(json.generation_version ?? metadata.generation_version),
     workoutType: responseType,
     durationMinutes: responseDuration,
-    ftp: responseFtp,
     fitnessLevel: responseFitness,
     powerProfile,
     segments,
@@ -145,7 +140,7 @@ export async function recordWorkoutEvent(
   });
 }
 
-export function normalizeSegments(input: unknown, ftp: number): WorkoutSegment[] {
+export function normalizeSegments(input: unknown): WorkoutSegment[] {
   if (!Array.isArray(input) || input.length === 0) {
     throw new ApiError("The generated workout has no segments. Please retry.");
   }
@@ -161,8 +156,12 @@ export function normalizeSegments(input: unknown, ftp: number): WorkoutSegment[]
 
     const roleValue = raw.role ?? raw.zone ?? raw.description;
     const role = nonEmptyString(roleValue, `${label} phase`).replace(/\s+/g, "_").toLowerCase();
-    const ftpRange = readRange(raw, "target_ftp_percent_min", "target_ftp_percent_max", null);
-    const wattsRange = readRange(raw, "target_watts_min", "target_watts_max", null);
+    const intensityRange = readRange(
+      raw,
+      "target_intensity_percent_min",
+      "target_intensity_percent_max",
+      null,
+    );
     const cadenceRange = readRange(
       raw,
       "cadence_rpm_min",
@@ -171,21 +170,8 @@ export function normalizeSegments(input: unknown, ftp: number): WorkoutSegment[]
       { allowLegacyZeroAsUnknown: true },
     );
 
-    const targetFtpPercentMin = ftpRange?.min ?? null;
-    const targetFtpPercentMax = ftpRange?.max ?? null;
-    const targetWattsMin =
-      wattsRange?.min ??
-      (targetFtpPercentMin === null ? null : Math.round((ftp * targetFtpPercentMin) / 100));
-    const targetWattsMax =
-      wattsRange?.max ??
-      (targetFtpPercentMax === null ? null : Math.round((ftp * targetFtpPercentMax) / 100));
-
-    if (targetFtpPercentMin !== null && targetWattsMin !== null) {
-      ensureRangeOrder(targetFtpPercentMin, targetFtpPercentMax, `${label} FTP target`);
-    }
-    if (targetWattsMin !== null && targetWattsMax !== null) {
-      ensureRangeOrder(targetWattsMin, targetWattsMax, `${label} watt target`);
-    }
+    const targetIntensityPercentMin = intensityRange?.min ?? null;
+    const targetIntensityPercentMax = intensityRange?.max ?? null;
 
     const repetition = optionalPositiveInteger(raw.repetition);
     if (raw.repetition !== undefined && raw.repetition !== null && repetition === null) {
@@ -220,10 +206,8 @@ export function normalizeSegments(input: unknown, ftp: number): WorkoutSegment[]
       rpe,
       trainingZone: optionalNonEmptyString(raw.training_zone),
       displayZone: parseDisplayZone(raw.intensity_level ?? raw.power_level ?? raw.rpe),
-      targetFtpPercentMin,
-      targetFtpPercentMax,
-      targetWattsMin,
-      targetWattsMax,
+      targetIntensityPercentMin,
+      targetIntensityPercentMax,
       cadenceRpmMin: cadenceRange?.min ?? null,
       cadenceRpmMax: cadenceRange?.max ?? null,
       confidence,

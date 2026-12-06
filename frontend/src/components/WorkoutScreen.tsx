@@ -24,9 +24,15 @@ function phaseName(role: string) {
   return role.replaceAll("_", " ");
 }
 
-function rangeLabel(min: number | null, max: number | null, unit: string) {
+function cadenceLabel(min: number | null, max: number | null) {
   if (min === null || max === null) return "Unavailable";
-  return min === max ? `${min} ${unit}` : `${min}–${max} ${unit}`;
+  const target = Math.round((min + max) / 2);
+  return min === max ? `${target} rpm` : `${target} rpm (${min}–${max})`;
+}
+
+function ftpRangeLabel(min: number | null, max: number | null) {
+  if (min === null || max === null) return "Unavailable";
+  return min === max ? String(min) : `${min}–${max}`;
 }
 
 export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onTogglePause, eventError, onFeedback }: WorkoutScreenProps) {
@@ -42,10 +48,8 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
         workoutRemaining: 0,
         cadenceMin: null,
         cadenceMax: null,
-        wattsMin: null,
-        wattsMax: null,
-        ftpPercentMin: null,
-        ftpPercentMax: null,
+        intensityPercentMin: null,
+        intensityPercentMax: null,
         confidence: null,
         inferred: null,
         repetition: null,
@@ -85,10 +89,8 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
       workoutRemaining: Math.max(0, totalSeconds - workoutElapsed),
       cadenceMin: current.cadenceRpmMin,
       cadenceMax: current.cadenceRpmMax,
-      wattsMin: current.targetWattsMin,
-      wattsMax: current.targetWattsMax,
-      ftpPercentMin: current.targetFtpPercentMin,
-      ftpPercentMax: current.targetFtpPercentMax,
+      intensityPercentMin: current.targetIntensityPercentMin,
+      intensityPercentMax: current.targetIntensityPercentMax,
       confidence: current.confidence,
       inferred: current.inferred,
       repetition: current.repetition,
@@ -168,9 +170,8 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
               <p className="mt-4 text-4xl text-cy-text">{toClock(stats.workoutRemaining)}</p>
               <p className="text-sm tracking-[0.2em] text-cy-muted">TIME REMAINING</p>
               <div className="mt-5 grid grid-cols-2 gap-2 text-left">
-                <Target label="Target watts" value={rangeLabel(stats.wattsMin, stats.wattsMax, "W")} themeColor={theme.core} />
-                <Target label="Cadence" value={rangeLabel(stats.cadenceMin, stats.cadenceMax, "rpm")} />
-                <Target label="FTP target" value={rangeLabel(stats.ftpPercentMin, stats.ftpPercentMax, "%")} />
+                <Target label="% FTP" value={ftpRangeLabel(stats.intensityPercentMin, stats.intensityPercentMax)} themeColor={theme.core} />
+                <Target label="Cadence" value={cadenceLabel(stats.cadenceMin, stats.cadenceMax)} />
                 <Target label="RPE / zone" value={`${stats.rpe ?? "Unavailable"}${stats.trainingZone ? ` · ${stats.trainingZone}` : ""}`} />
                 <Target
                   label="Target confidence"

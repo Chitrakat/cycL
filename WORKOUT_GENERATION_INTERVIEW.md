@@ -28,7 +28,7 @@ Canonical v5 block templates
     ↓
 Type-specific deterministic planners
     ↓
-Stable-FTP power personalization
+Relative-intensity personalization
     ↓
 Schema, safety, and workout-structure validation
     ↓
@@ -55,19 +55,19 @@ V2 now:
 
 This makes template, validation, database, and connectivity failures visible during normal use.
 
-### 2. FTP Is Stable Across Difficulty
+### 2. Rider FTP Is Removed From Generation
 
-The rider's FTP is now collected and persisted independently of today's difficulty choice.
+The rider no longer enters FTP, and the frontend/backend no longer send, calculate, display, or persist rider-specific watts.
 
 ```text
 easy / medium / hard
     change work duration, repetition count, recovery, peak target, and estimated load
 
-rider FTP
-    remains constant for all three difficulty levels
+rider power profile
+    is not required for generation
 ```
 
-The frontend defaults FTP from local storage and allows the user to edit it. Generation validates that FTP is within the supported 50–500 W range. Easy, medium, and hard plans now produce monotonically increasing estimated training load without fabricating a different rider physiology.
+Generation uses relative intensity, RPE, training zone, and cadence. Easy, medium, and hard plans produce monotonically increasing estimated training load without requiring or inventing a rider power profile.
 
 ### 3. Generation Uses Named Blocks and Macro Arcs
 
@@ -90,8 +90,7 @@ Segments contain explicit fields such as:
 - `duration_seconds`
 - `rpe`
 - `training_zone`
-- FTP percentage range
-- Rider-specific watt range
+- Relative intensity percentage range
 - Cadence range
 - `recovery_after_seconds`
 - Source and generation provenance
@@ -113,21 +112,20 @@ Power and Cadence no longer delegate to unrelated generators.
 
 Difficulty changes the policy parameters, not the workout's identity.
 
-### 5. RPE, FTP, and Watts Are Separate
+### 5. RPE and Relative Intensity Are Separate
 
-V2 no longer treats every `/10` source value as a direct FTP percentage.
+V2 no longer treats every `/10` source value as a rider-specific power target.
 
 The generated contract separately records:
 
 ```text
 rpe
 training_zone
-target_ftp_percent_min / max
-target_watts_min / max
+target_intensity_percent_min / max
 power_source
 ```
 
-RPE remains a perceived-effort value. Training zone is a physiological category. FTP percentage and watts are explicit target ranges calculated for the user's stable FTP. The planner also estimates normalized training load for comparing easy, medium, and hard versions.
+RPE remains a perceived-effort value. Training zone is a physiological category. Relative intensity is an explainable target range that does not require rider FTP or calculate watts. The planner also estimates training load for comparing easy, medium, and hard versions.
 
 ### 6. Cadence Is Block-Aware
 
@@ -196,7 +194,6 @@ The v2 validator layers include:
    - Meaningful peak
    - Required type-specific roles
 4. Difficulty and realism
-   - Stable FTP
    - Exact duration
    - Monotonic estimated load
 5. Provenance
@@ -214,8 +211,7 @@ The frontend now shows the generated workout before the rider starts it. The pre
 - Named phase
 - Repetition
 - Total segment time
-- Target watts
-- FTP percentage range
+- Relative intensity range
 - Cadence range
 - RPE and training zone
 - Inferred status and source confidence
@@ -239,7 +235,7 @@ The new tests protect:
 - Exact target duration and positive segment duration
 - Progressive warmup and cooldown placement
 - Easy/medium/hard load ordering
-- Stable FTP across difficulty
+- Generation without rider FTP
 - Power versus Sweet Spot structure
 - Cadence drill progression
 - Parser ranges, unknown values, merging, and timeline metadata
@@ -259,7 +255,7 @@ Template seeding: repeatable and version checked
 
 ### V2 Interview Summary
 
-> Version 2 changes Cyc.ly from a flattened median generator into a constraint-based workout planner. Source records are classified with confidence and preserved with provenance; approved type-specific blocks create a real warmup, main set, peak, recovery, and cooldown; and rider FTP stays stable while requested difficulty changes workout demand. The output is versioned, strictly validated, and surfaced in the UI without success-shaped fallback behavior.
+> Version 2 changes Cyc.ly from a flattened median generator into a constraint-based workout planner. Source records are classified with confidence and preserved with provenance; approved type-specific blocks create a real warmup, main set, peak, recovery, and cooldown; and requested difficulty changes relative workout demand without requiring rider FTP or calculating watts. The output is versioned, strictly validated, and surfaced in the UI without success-shaped fallback behavior.
 
 > The sections below are retained as the original pre-V2 baseline and interview notes. Statements under "current" behavior in those sections describe the system before the V2 implementation.
 

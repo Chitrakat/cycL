@@ -38,7 +38,6 @@ def test_every_type_has_complete_macro_arc(generator, workout_type):
         },
         30,
         workout_type,
-        250,
         "intermediate",
         difficulty="medium",
         template_id=1,
@@ -57,7 +56,7 @@ def test_every_type_has_complete_macro_arc(generator, workout_type):
     )
 
 
-def test_difficulty_changes_load_without_changing_rider_ftp(generator):
+def test_difficulty_changes_relative_load_without_rider_profile(generator):
     template = {
         "template_version": 5,
         "duration_minutes": 30,
@@ -70,7 +69,6 @@ def test_difficulty_changes_load_without_changing_rider_ftp(generator):
             template,
             30,
             "HIIT",
-            240,
             "intermediate",
             difficulty=difficulty,
             template_id=1,
@@ -79,7 +77,7 @@ def test_difficulty_changes_load_without_changing_rider_ftp(generator):
         for difficulty in ("easy", "medium", "hard")
     ]
 
-    assert [workout["ftp"] for workout in generated] == [240, 240, 240]
+    assert all("ftp" not in workout for workout in generated)
     loads = [workout["estimated_training_load"] for workout in generated]
     assert loads == sorted(loads)
     assert loads[0] < loads[1] < loads[2]
@@ -96,14 +94,12 @@ def test_power_and_sweet_spot_have_distinct_targets_and_cadence(generator):
         dict(common, default_cadence_rpm=62),
         30,
         "Power",
-        250,
         strict=True,
     )
     sweet_spot = generator.generate_from_template(
         dict(common, default_cadence_rpm=90),
         30,
         "Sweet Spot",
-        250,
         strict=True,
     )
     power_work = next(item for item in power["intervals"] if item["role"] == "peak")
@@ -111,7 +107,7 @@ def test_power_and_sweet_spot_have_distinct_targets_and_cadence(generator):
         item for item in sweet_spot["intervals"] if item["role"] == "peak"
     )
 
-    assert power_work["target_ftp_percent_min"] > sweet_work["target_ftp_percent_min"]
+    assert power_work["target_intensity_percent_min"] > sweet_work["target_intensity_percent_min"]
     assert power_work["cadence_rpm_max"] < sweet_work["cadence_rpm_min"]
 
 
@@ -125,7 +121,6 @@ def test_cadence_workout_has_deliberate_low_and_high_drills(generator):
         },
         20,
         "Cadence",
-        220,
         strict=True,
     )
     roles = {segment["role"] for segment in workout["intervals"]}
@@ -134,7 +129,7 @@ def test_cadence_workout_has_deliberate_low_and_high_drills(generator):
 
 def test_unavailable_exact_template_is_not_silently_scaled(generator):
     with pytest.raises(ValueError, match="No exact template"):
-        generator.generate(60, "HIIT", 220, strict=True)
+        generator.generate(60, "HIIT", strict=True)
 
 
 def test_workout_shapes_match_golden_fixtures(generator):
@@ -153,7 +148,6 @@ def test_workout_shapes_match_golden_fixtures(generator):
             },
             30,
             workout_type,
-            250,
             strict=True,
         )
         assert generated["actual_duration_seconds"] == shape["duration_seconds"]

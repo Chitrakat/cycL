@@ -39,7 +39,7 @@ def test_scale_hiit_recovery_is_capped():
     result = scale_hiit(template, 30, "HIIT")
     recovery = [item for item in result["intervals"] if item["zone"] == "recovery"]
     assert recovery
-    assert all(item["target_ftp_percent_max"] <= 65 for item in recovery)
+    assert all(item["target_intensity_percent_max"] <= 65 for item in recovery)
 
 
 def test_scale_zone2_structure():

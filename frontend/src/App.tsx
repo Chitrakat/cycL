@@ -15,11 +15,6 @@ import type { WorkoutPickerState, WorkoutSession } from "./types";
 
 type Screen = "home" | "workout";
 
-function initialFtp(): number {
-  const saved = Number(window.localStorage.getItem("cycl:ftp"));
-  return Number.isFinite(saved) && saved >= 50 && saved <= 500 ? Math.round(saved) : 200;
-}
-
 function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [modalOpen, setModalOpen] = useState(false);
@@ -37,7 +32,6 @@ function App() {
     durationMinutes: 30,
     workoutType: "",
     difficulty: "medium",
-    ftp: initialFtp(),
     fitnessLevel: "intermediate",
   });
 
@@ -142,7 +136,6 @@ function App() {
         picker.workoutType,
         picker.durationMinutes,
         picker.difficulty,
-        picker.ftp,
         picker.fitnessLevel,
       );
       setPreviewSession(generated);
@@ -157,7 +150,6 @@ function App() {
     setPicker(next);
     setPreviewSession(null);
     setGenerationError(null);
-    window.localStorage.setItem("cycl:ftp", String(next.ftp));
   };
 
   const retryOptions = async () => {

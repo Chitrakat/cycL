@@ -14,10 +14,10 @@ def clamp_warmup_intensity(intervals: list[dict[str, Any]]) -> list[dict[str, An
     for interval in intervals:
         if _role(interval) not in {"warmup", "activation"}:
             continue
-        minimum = min(float(interval.get("target_ftp_percent_min", 50) or 50), 70)
-        maximum = min(float(interval.get("target_ftp_percent_max", minimum + 5) or minimum + 5), 75)
-        interval["target_ftp_percent_min"] = max(35.0, minimum)
-        interval["target_ftp_percent_max"] = max(interval["target_ftp_percent_min"], maximum)
+        minimum = min(float(interval.get("target_intensity_percent_min", 50) or 50), 70)
+        maximum = min(float(interval.get("target_intensity_percent_max", minimum + 5) or minimum + 5), 75)
+        interval["target_intensity_percent_min"] = max(35.0, minimum)
+        interval["target_intensity_percent_max"] = max(interval["target_intensity_percent_min"], maximum)
     return intervals
 
 
@@ -87,33 +87,25 @@ def validate_generated(
                 failures.append(f"segment {index} has unrealistic cadence")
                 cadence_plausible = False
 
-        ftp_minimum = _number(interval.get("target_ftp_percent_min"))
-        ftp_maximum = _number(interval.get("target_ftp_percent_max"))
-        if ftp_minimum is not None or ftp_maximum is not None:
+        intensity_minimum = _number(interval.get("target_intensity_percent_min"))
+        intensity_maximum = _number(interval.get("target_intensity_percent_max"))
+        if intensity_minimum is not None or intensity_maximum is not None:
             if (
-                ftp_minimum is None
-                or ftp_maximum is None
-                or ftp_minimum > ftp_maximum
-                or ftp_minimum < 30
-                or ftp_maximum > 180
+                intensity_minimum is None
+                or intensity_maximum is None
+                or intensity_minimum > intensity_maximum
+                or intensity_minimum < 30
+                or intensity_maximum > 180
             ):
-                failures.append(f"segment {index} has invalid FTP target range")
-        watts_minimum = _number(interval.get("target_watts_min"))
-        watts_maximum = _number(interval.get("target_watts_max"))
-        if (
-            watts_minimum is not None
-            and watts_maximum is not None
-            and watts_minimum > watts_maximum
-        ):
-            failures.append(f"segment {index} has invalid watt range")
+                failures.append(f"segment {index} has invalid intensity target range")
 
     main_intensities = [
-        _ftp_midpoint(interval)
+        _intensity_midpoint(interval)
         for interval in intervals
         if _role(interval) in {"main_set", "peak", "cadence_low", "cadence_high"}
     ]
     warmup_intensities = [
-        _ftp_midpoint(interval)
+        _intensity_midpoint(interval)
         for interval in intervals
         if _role(interval) in {"warmup", "activation"}
     ]
@@ -130,7 +122,7 @@ def validate_generated(
     for interval in intervals:
         if _role(interval) != "recovery":
             continue
-        recovery_midpoint = _ftp_midpoint(interval)
+        recovery_midpoint = _intensity_midpoint(interval)
         if recovery_midpoint is not None and recovery_midpoint > 65:
             failures.append("recovery intensity too high")
             recovery_intensity_ok = False
@@ -223,9 +215,9 @@ def _role(interval: dict[str, Any]) -> str:
     return {"main_set": "main_set", "work": "main_set"}.get(zone, zone)
 
 
-def _ftp_midpoint(interval: dict[str, Any]) -> float | None:
-    minimum = _number(interval.get("target_ftp_percent_min"))
-    maximum = _number(interval.get("target_ftp_percent_max"))
+def _intensity_midpoint(interval: dict[str, Any]) -> float | None:
+    minimum = _number(interval.get("target_intensity_percent_min"))
+    maximum = _number(interval.get("target_intensity_percent_max"))
     if minimum is None or maximum is None:
         return None
     return (minimum + maximum) / 2

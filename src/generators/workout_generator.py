@@ -18,7 +18,6 @@ class WorkoutGenerator:
         self,
         duration: int,
         workout_type: str,
-        user_ftp: int | None = None,
         fitness_level: str = "intermediate",
         strict: bool = True,
         difficulty: str | None = None,
@@ -40,7 +39,6 @@ class WorkoutGenerator:
             template=template,
             duration=duration,
             workout_type=workout_type,
-            user_ftp=user_ftp,
             fitness_level=fitness_level,
             difficulty=difficulty,
             strict=strict,
@@ -51,7 +49,6 @@ class WorkoutGenerator:
         template: dict[str, Any],
         duration: int,
         workout_type: str,
-        user_ftp: int | None = None,
         fitness_level: str = "intermediate",
         template_id: int | None = None,
         strict: bool = True,
@@ -64,7 +61,7 @@ class WorkoutGenerator:
 
         planner_level = _planner_level(fitness_level, difficulty)
         planned = plan_workout(template, duration, workout_type, planner_level)
-        intervals = personalize(planned["intervals"], user_ftp, fitness_level)
+        intervals = personalize(planned["intervals"])
         template_version = int(template.get("template_version", template.get("version", 1)))
         source_ids = template.get("source_workout_ids", [])
         source_confidence = template.get("source_confidence", 0.85)
@@ -81,7 +78,7 @@ class WorkoutGenerator:
             )
 
         actual_seconds = sum(int(item["duration_seconds"]) for item in intervals)
-        estimated_load = _estimate_training_load(intervals, user_ftp)
+        estimated_load = _estimate_training_load(intervals)
         generated_at = datetime.now(timezone.utc)
         workout: dict[str, Any] = {
             "workout_id": str(uuid4()),
@@ -99,7 +96,6 @@ class WorkoutGenerator:
             "estimated_training_load": estimated_load,
             "fitness_level": fitness_level,
             "difficulty": difficulty or _difficulty_name(fitness_level),
-            "ftp": user_ftp,
             "generated_at": generated_at.isoformat(),
             "intervals": intervals,
         }
@@ -112,18 +108,14 @@ class WorkoutGenerator:
         return workout
 
 
-def _estimate_training_load(
-    intervals: list[dict[str, Any]], user_ftp: int | None
-) -> float | None:
-    if not user_ftp:
-        return None
+def _estimate_training_load(intervals: list[dict[str, Any]]) -> float:
     weighted = sum(
         (
             (
-                float(interval.get("target_watts_min", 0))
-                + float(interval.get("target_watts_max", 0))
+                float(interval.get("target_intensity_percent_min", 0))
+                + float(interval.get("target_intensity_percent_max", 0))
             )
-            / 2
+            / 200
         )
         ** 2
         * int(interval.get("duration_seconds", 0))
@@ -132,8 +124,7 @@ def _estimate_training_load(
     duration = sum(int(interval.get("duration_seconds", 0)) for interval in intervals)
     if not duration or weighted <= 0:
         return 0.0
-    normalized_power = (weighted / duration) ** 0.5
-    intensity_factor = normalized_power / user_ftp
+    intensity_factor = (weighted / duration) ** 0.5
     return round((duration / 3600) * intensity_factor**2 * 100, 1)
 
 

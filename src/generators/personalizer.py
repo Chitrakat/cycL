@@ -3,24 +3,16 @@ from __future__ import annotations
 from typing import Any
 
 
-def personalize(
-    intervals: list[dict[str, Any]], user_ftp: int | None, fitness_level: str
-) -> list[dict[str, Any]]:
-    del fitness_level
-    if user_ftp is None:
-        return intervals
-    if not 50 <= user_ftp <= 500:
-        raise ValueError("FTP must be between 50 and 500 watts")
-
+def personalize(intervals: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for interval in intervals:
         role = str(interval.get("role") or interval.get("zone") or "").lower()
-        minimum = _number(interval.get("target_ftp_percent_min"))
-        maximum = _number(interval.get("target_ftp_percent_max"))
+        minimum = _number(interval.get("target_intensity_percent_min"))
+        maximum = _number(interval.get("target_intensity_percent_max"))
         if minimum is None or maximum is None or minimum > maximum:
             rpe = _number(interval.get("rpe")) or _legacy_intensity(
                 interval.get("power_level")
             )
-            minimum = _rpe_to_ftp(rpe, role)
+            minimum = _rpe_to_intensity(rpe, role)
             maximum = minimum + 5
         if role in {"warmup", "activation"}:
             minimum = min(minimum, 70)
@@ -30,14 +22,14 @@ def personalize(
             )
             interval["power_level"] = f"{round(interval['intensity_level'])}/10"
 
-        interval["target_ftp_percent_min"] = round(minimum, 1)
-        interval["target_ftp_percent_max"] = round(maximum, 1)
-        interval["target_watts_min"] = int(round(user_ftp * minimum / 100))
-        interval["target_watts_max"] = int(round(user_ftp * maximum / 100))
-        interval["power_watts"] = round(
-            (interval["target_watts_min"] + interval["target_watts_max"]) / 2
-        )
-        interval["ftp_watts"] = user_ftp
+        interval["target_intensity_percent_min"] = round(minimum, 1)
+        interval["target_intensity_percent_max"] = round(maximum, 1)
+        interval.pop("target_ftp_percent_min", None)
+        interval.pop("target_ftp_percent_max", None)
+        interval.pop("target_watts_min", None)
+        interval.pop("target_watts_max", None)
+        interval.pop("power_watts", None)
+        interval.pop("ftp_watts", None)
         interval["power_source"] = interval.get("power_source", "inferred_policy")
     return intervals
 
@@ -53,7 +45,7 @@ def _legacy_intensity(value: Any) -> float:
         return 4.0
 
 
-def _rpe_to_ftp(value: float, role: Any) -> float:
+def _rpe_to_intensity(value: float, role: Any) -> float:
     role_name = str(role or "").lower()
     if role_name in {"warmup", "recovery", "cooldown"}:
         return min(70.0, max(35.0, value * 9.0))

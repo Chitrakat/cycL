@@ -6,8 +6,8 @@ Workout generation uses versioned type-specific planners rather than position-ba
 interval medians. Each generated segment carries:
 
 - a named phase and repeatable block identifier
-- positive duration, RPE, training zone, and FTP target range
-- cadence and watt ranges calculated for the rider's stable FTP
+- positive duration, RPE, training zone, and relative intensity range
+- cadence ranges calculated by workout type and phase, with no rider FTP input
 - template, schema, generation, and source provenance
 
 Templates are compiled explicitly from reviewed workout records. Runtime startup
@@ -25,9 +25,9 @@ Run backend commands from `backend/` (with `backend/requirements.txt` installed)
 and frontend commands from `frontend/`. Set `VITE_API_BASE_URL` when the API is
 not available at `http://localhost:8000/api/v1`.
 
-Workout difficulty is independent of rider FTP. The frontend retains FTP while
-easy, medium, or hard changes work duration, repeat count, recovery, and target
-range. Backend generation rejects unsupported type/duration combinations,
+Rider FTP and watts are not part of generation. Easy, medium, or hard changes
+work duration, repeat count, recovery, and relative target range. Backend
+generation rejects unsupported type/duration combinations,
 non-positive segments, stale templates, and invalid workout arcs.
 
 ## Verification

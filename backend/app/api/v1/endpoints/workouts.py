@@ -31,7 +31,6 @@ async def generate_workout(
     Args:
         request: GeneratedWorkoutCreate with:
             - template_id: ID of the template to use
-            - ftp: User's functional threshold power (50-500 watts)
             - fitness_level: "beginner", "intermediate", or "advanced"
             - scaling_type: Optional scaling type
             - user_id: Optional user identifier
@@ -54,7 +53,6 @@ async def generate_workout(
         result = service.generate_workout(
             template_id=request.template_id,
             duration_minutes=request.duration_minutes,
-            user_ftp=request.ftp,
             fitness_level=request.fitness_level,
             user_id=request.user_id,
             scaling_type=request.scaling_type,
@@ -262,7 +260,6 @@ async def get_workout(
             "id": 123,
             "workout_type": "HIIT",
             "duration_minutes": 30,
-            "ftp": 250,
             "fitness_level": "intermediate",
             "power_profile": [0.5, 0.6, 0.8, ...],
             "segments": [...]

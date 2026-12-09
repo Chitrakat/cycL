@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,7 +15,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Cycling Workout API"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=None if os.getenv("VERCEL") else ".env",
         case_sensitive=True,
         from_attributes=True,
         extra="ignore",

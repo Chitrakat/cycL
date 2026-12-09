@@ -4,7 +4,8 @@
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{backend/**,src/generators/**,data/templates/**}"
+      "includeFiles": "backend/app/**",
+      "excludeFiles": "{.env,.env.*,**/*.db,**/__pycache__/**,data/generated/**}"
     }
   },
   "rewrites": [

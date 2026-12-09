@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
         logger.info("Database initialized successfully")
     except Exception as e:
         logger.error(f"Database initialization failed: {e}", exc_info=True)
+        raise RuntimeError("Workout database initialization failed") from e
 
     logger.info("Application started")
     yield

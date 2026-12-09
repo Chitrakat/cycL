@@ -23,3 +23,5 @@ backend/secrets/
 data/raw/
 *.db
 *.sqlite
+.vercel
+.env*

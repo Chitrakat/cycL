@@ -5,18 +5,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        "cy-bg": "#08090b",
-        "cy-surface": "#1a1b1f",
-        "cy-card": "#2f3136",
-        "cy-text": "#f2f2f2",
-        "cy-muted": "#8e9096",
+        "cy-bg": "#000000",
+        "cy-surface": "#191919",
+        "cy-text": "#f5f5f5",
+        "cy-muted": "#a9a9a9",
         "cy-green": "#62b30f",
         "cy-orange": "#ff9727",
         "cy-red": "#ff3b43",
-        "cy-yellow": "#ffd21f",
       },
       fontFamily: {
-        plex: ['"IBM Plex Mono"', "monospace"],
+        sans: ["Montserrat", "sans-serif"],
+        body: ["Manjari", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "monospace"],
       },
       boxShadow: {
         neonGreen: "0 0 0 2px rgba(98,179,15,0.35), 0 0 24px rgba(98,179,15,0.45)",

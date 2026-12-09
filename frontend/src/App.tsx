@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import { BottomNav } from "./components/BottomNav";
+import { AboutScreen } from "./components/AboutScreen";
 import { GenerateWorkoutModal } from "./components/GenerateWorkoutModal";
 import { HomeScreen } from "./components/HomeScreen";
 import { WorkoutScreen } from "./components/WorkoutScreen";
@@ -13,7 +14,7 @@ import {
 } from "./lib/api";
 import type { WorkoutPickerState, WorkoutSession } from "./types";
 
-type Screen = "home" | "workout";
+type Screen = "home" | "about" | "workout";
 
 function App() {
   const [screen, setScreen] = useState<Screen>("home");
@@ -183,26 +184,26 @@ function App() {
     setModalOpen(false);
   };
 
-  const appShellClass = useMemo(
-    () =>
-      "mx-auto min-h-screen w-full max-w-[1200px] px-3 py-4 md:px-8",
+  const workoutShellClass = useMemo(
+    () => "mx-auto min-h-screen w-full max-w-[1200px] px-3 py-4 md:px-8",
     [],
   );
 
   return (
-    <div className={appShellClass}>
-      <main className="mx-auto w-full max-w-[420px] rounded-[34px] border border-white/15 bg-black/60 p-4 shadow-[0_0_0_2px_rgba(255,255,255,0.09),0_30px_60px_rgba(0,0,0,0.45)] lg:max-w-none lg:rounded-[40px] lg:p-6">
-        {screen === "home" ? (
-          <HomeScreen
-            hasActiveWorkout={session !== null}
-            onOpenGenerate={() => setModalOpen(true)}
-            onStartLive={() => {
-              if (session) {
-                setScreen("workout");
-              }
-            }}
-          />
-        ) : (
+    <div className={screen === "workout" ? workoutShellClass : "min-h-screen bg-black"}>
+      {screen === "home" ? (
+        <HomeScreen
+          hasActiveWorkout={session !== null}
+          onOpenGenerate={() => setModalOpen(true)}
+          onStartLive={() => {
+            if (session) setScreen("workout");
+          }}
+          onOpenAbout={() => setScreen("about")}
+        />
+      ) : screen === "about" ? (
+        <AboutScreen onClose={() => setScreen("home")} />
+      ) : (
+        <main className="mx-auto w-full max-w-[420px] rounded-[34px] border border-white/15 bg-black/60 p-4 shadow-[0_30px_60px_rgba(0,0,0,0.45)] lg:max-w-none lg:rounded-[40px] lg:p-6">
           <WorkoutScreen
             session={session}
             elapsedSeconds={elapsed}
@@ -212,18 +213,18 @@ function App() {
             eventError={eventError}
             onFeedback={(rating) => persistEvent("feedback", elapsed, { difficulty_rating: rating })}
           />
-        )}
 
-        <BottomNav
-          active={screen}
-          onHome={() => {
-            if (screen === "workout" && session && elapsed < session.durationMinutes * 60) {
-              persistEvent("abandon", elapsed);
-            }
-            setScreen("home");
-          }}
-        />
-      </main>
+          <BottomNav
+            active="workout"
+            onHome={() => {
+              if (session && elapsed < session.durationMinutes * 60) {
+                persistEvent("abandon", elapsed);
+              }
+              setScreen("home");
+            }}
+          />
+        </main>
+      )}
 
       <GenerateWorkoutModal
         open={modalOpen}

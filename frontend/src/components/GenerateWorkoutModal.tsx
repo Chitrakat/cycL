@@ -1,5 +1,8 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect } from "react";
 import type { Difficulty, WorkoutPickerState, WorkoutSession } from "../types";
+import { ButtonGroup } from "./ButtonGroup";
+import { Num } from "./Num";
+import { WorkoutProfile } from "./WorkoutProfile";
 
 interface GenerateWorkoutModalProps {
   open: boolean;
@@ -17,10 +20,16 @@ interface GenerateWorkoutModalProps {
   onRetryOptions: () => void;
 }
 
-const difficulties: { key: Difficulty; label: string; color: string }[] = [
-  { key: "easy", label: "Easy", color: "#62B30F" },
-  { key: "medium", label: "Medium", color: "#FFD21F" },
-  { key: "hard", label: "Hard", color: "#FF3B43" },
+const difficulties: { key: Difficulty; label: string }[] = [
+  { key: "easy", label: "Easy" },
+  { key: "medium", label: "Medium" },
+  { key: "hard", label: "Hard" },
+];
+
+const riderLevels: { key: WorkoutPickerState["fitnessLevel"]; label: string }[] = [
+  { key: "beginner", label: "Beginner" },
+  { key: "intermediate", label: "Intermediate" },
+  { key: "advanced", label: "Advanced" },
 ];
 
 export function GenerateWorkoutModal({
@@ -38,212 +47,126 @@ export function GenerateWorkoutModal({
   onStart,
   onRetryOptions,
 }: GenerateWorkoutModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [onClose, open]);
+
   if (!open) return null;
 
-  const durationIndex = Math.max(durations.indexOf(state.durationMinutes), 0);
-  const typeIndex = Math.max(types.indexOf(state.workoutType), 0);
-
-  const shiftDuration = (delta: -1 | 1) => {
-    if (!durations.length) return;
-    const next = (durationIndex + delta + durations.length) % durations.length;
-    onStateChange({ ...state, durationMinutes: durations[next] });
-  };
-
-  const shiftType = (delta: -1 | 1) => {
-    if (!types.length) return;
-    const next = (typeIndex + delta + types.length) % types.length;
-    onStateChange({ ...state, workoutType: types[next] });
-  };
+  const unavailable = !state.workoutType || !durations.length;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-4 sm:items-center">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-cy-card p-4 shadow-2xl">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-cy-text">Generate Workout</h3>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center sm:p-6"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="generator-title"
+        className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-black pb-[env(safe-area-inset-bottom)] sm:h-[min(860px,calc(100dvh-3rem))] sm:rounded-2xl sm:border sm:border-white/10"
+      >
+        <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+          <h2 id="generator-title" className="font-sans text-lg font-semibold text-white">
+            Generate Workout
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-white/20 px-2 py-1 text-sm text-cy-muted"
+            className="font-sans text-sm font-medium text-cy-muted transition-colors hover:text-white"
           >
             Close
           </button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+          <div className="space-y-7">
+            {optionsError ? (
+              <div role="alert" className="rounded-xl border border-white/15 bg-cy-surface p-4">
+                <p className="font-body text-sm leading-5 text-white">{optionsError}</p>
+                <button
+                  type="button"
+                  onClick={onRetryOptions}
+                  className="mt-2 font-sans text-sm font-semibold text-white underline underline-offset-4"
+                >
+                  Retry loading options
+                </button>
+              </div>
+            ) : null}
+
+            <ButtonGroup
+              label="Duration"
+              value={state.durationMinutes}
+              options={durations.map((duration) => ({
+                value: duration,
+                label: <><Num>{duration}</Num> min</>,
+              }))}
+              onChange={(durationMinutes) => onStateChange({ ...state, durationMinutes })}
+            />
+
+            <ButtonGroup
+              label="Workout type"
+              value={state.workoutType}
+              options={types.map((type) => ({ value: type, label: type }))}
+              onChange={(workoutType) => onStateChange({ ...state, workoutType })}
+            />
+
+            <ButtonGroup
+              label="Rider level"
+              value={state.fitnessLevel}
+              options={riderLevels.map(({ key, label }) => ({ value: key, label }))}
+              onChange={(fitnessLevel) => onStateChange({ ...state, fitnessLevel })}
+            />
+
+            <ButtonGroup
+              label="Intensity"
+              value={state.difficulty}
+              options={difficulties.map(({ key, label }) => ({ value: key, label }))}
+              onChange={(difficulty) => onStateChange({ ...state, difficulty })}
+            />
+
+            {error ? (
+              <div role="alert" className="rounded-xl border border-white/15 bg-cy-surface p-4 font-body text-sm leading-5 text-white">
+                {error}
+              </div>
+            ) : null}
+
+            {generatedSession ? (
+              <div className="border-t border-white/10 pt-6">
+                <WorkoutProfile phases={generatedSession.segments} />
+              </div>
+            ) : (
+              <p className="font-body text-sm leading-5 text-cy-muted">
+                Choose your ride settings, then prepare the workout to preview its profile.
+              </p>
+            )}
+          </div>
         </div>
 
-        <div className="space-y-3 rounded-xl bg-cy-surface p-3">
-          {optionsError ? (
-            <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">
-              <p>{optionsError}</p>
-              <button type="button" onClick={onRetryOptions} className="mt-2 font-bold text-cy-orange">
-                Retry loading options
-              </button>
-            </div>
-          ) : null}
-
-          <div className="flex items-center justify-between rounded-full bg-[#1f2125] px-2 py-2">
-            <button
-              type="button"
-              onClick={() => shiftDuration(-1)}
-              className="rounded-full bg-cy-orange p-2 text-black"
-              disabled={!durations.length}
-              aria-label="Previous duration"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <span className="text-xl font-medium tracking-wide">{state.durationMinutes} mins</span>
-            <button
-              type="button"
-              onClick={() => shiftDuration(1)}
-              className="rounded-full bg-cy-orange p-2 text-black"
-              disabled={!durations.length}
-              aria-label="Next duration"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between rounded-full bg-[#1f2125] px-2 py-2">
-            <button
-              type="button"
-              onClick={() => shiftType(-1)}
-              className="rounded-full bg-cy-orange p-2 text-black"
-              disabled={!types.length}
-              aria-label="Previous workout type"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <span className="text-2xl font-medium">{state.workoutType || "Unavailable"}</span>
-            <button
-              type="button"
-              onClick={() => shiftType(1)}
-              className="rounded-full bg-cy-orange p-2 text-black"
-              disabled={!types.length}
-              aria-label="Next workout type"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-
-          <label className="block rounded-xl bg-[#26282d] p-3 text-sm text-cy-muted">
-            Fitness profile
-            <select
-              value={state.fitnessLevel}
-              onChange={(event) =>
-                onStateChange({
-                  ...state,
-                  fitnessLevel: event.target.value as WorkoutPickerState["fitnessLevel"],
-                })
-              }
-              className="mt-2 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-cy-text"
-            >
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </label>
-
-          <div className="mt-4 flex overflow-hidden rounded-2xl bg-[#26282d] p-2">
-            {difficulties.map((d) => {
-              const selected = d.key === state.difficulty;
-              return (
-                <button
-                  key={d.key}
-                  type="button"
-                  onClick={() => onStateChange({ ...state, difficulty: d.key })}
-                  className={`flex-1 rounded-full px-3 py-8 text-lg transition ${selected ? "shadow-2xl" : "bg-[#3a3d44] text-cy-muted opacity-90"}`}
-                  style={selected ? { backgroundColor: d.color, color: "#101010" } : undefined}
-                >
-                  {d.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {error ? (
-            <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">
-              {error}
-            </div>
-          ) : null}
-
-          {generatedSession ? (
-            <WorkoutOverview session={generatedSession} />
-          ) : null}
-
+        <footer className="shrink-0 border-t border-white/10 bg-black p-4">
           <button
             type="button"
             onClick={generatedSession ? onStart : onGenerate}
-            disabled={
-              loading ||
-              !generatedSession &&
-                (!state.workoutType ||
-                  !durations.length)
-            }
-            className="mt-2 w-full rounded-full bg-cy-orange px-4 py-3 text-lg font-bold text-black transition hover:brightness-110 disabled:opacity-50"
+            disabled={loading || unavailable}
+            className="h-[52px] w-full rounded-full bg-cy-green px-5 font-sans text-sm font-bold text-black transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading
-              ? "Generating..."
-              : generatedSession
-                ? "Start Workout"
-                : error
-                  ? "Retry Generation"
-                  : "Generate Workout"}
+            {loading ? "Preparing workout..." : "Start Workout"}
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
     </div>
   );
-}
-
-function WorkoutOverview({ session }: { session: WorkoutSession }) {
-  return (
-    <section className="rounded-xl border border-cy-orange/25 bg-black/30 p-3" aria-label="Workout overview">
-      <p className="text-xs uppercase tracking-[0.2em] text-cy-orange">Workout overview</p>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <div>
-          <h4 className="text-xl font-bold text-cy-text">{session.workoutType}</h4>
-          <p className="text-sm text-cy-muted">{session.durationMinutes} min · {session.fitnessLevel}</p>
-        </div>
-        <span className="text-sm text-cy-muted">{session.segments.length} phases</span>
-      </div>
-      <ol className="mt-3 max-h-52 space-y-2 overflow-y-auto">
-        {session.segments.map((segment, index) => (
-          <li key={`${segment.blockId ?? "segment"}-${index}`} className="rounded-lg bg-white/5 p-2 text-sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold capitalize text-cy-text">{formatPhase(segment.role)}</span>
-              <span className="text-cy-muted">{formatClock(segment.durationSeconds)}</span>
-            </div>
-            <p className="mt-1 text-cy-muted">
-              {formatIntensity(segment.targetIntensityPercentMin, segment.targetIntensityPercentMax)}
-              {" · "}
-              {formatCadence(segment.cadenceRpmMin, segment.cadenceRpmMax)}
-            </p>
-            <p className="mt-1 text-xs text-cy-muted">
-              {segment.confidence === null
-                ? "Confidence unavailable"
-                : `${segment.inferred ? "Inferred · " : ""}${Math.round(segment.confidence * 100)}% confidence`}
-            </p>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function formatPhase(role: string) {
-  return role.replaceAll("_", " ");
-}
-
-function formatClock(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-function formatIntensity(min: number | null, max: number | null) {
-  if (min === null || max === null) return "Intensity unavailable";
-  return min === max ? `${min}% FTP` : `${min}–${max}% FTP`;
-}
-
-function formatCadence(min: number | null, max: number | null) {
-  if (min === null || max === null) return "Cadence unavailable";
-  const target = Math.round((min + max) / 2);
-  return min === max ? `${target} rpm` : `${target} rpm (${min}–${max})`;
 }

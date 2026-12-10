@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type p5 from "p5";
-import { drawHeroSketch, heroSketchConfig } from "../sketches/hero";
+import { drawHeroSketch, heroSketchConfig } from "../sketches/hero2";
 
 export function HeroCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);

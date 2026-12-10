@@ -9,7 +9,6 @@ export const heroSketchConfig = {
   maximumVelocity: 0.06,
   velocityDivisor: 4000,
   backgroundTrail: 90,
-  // bm: "DIFFERENCE"
 } as const;
 
 export type HeroSketchConfig = typeof heroSketchConfig;
@@ -22,10 +21,8 @@ export function drawHeroSketch(
   let angles: number[] = [];
   let anglesV: number[] = [];
   let colors: number[] = [];
-
   const createPattern = () => {
     p.randomSeed(config.seed);
-    // p.blendMode("");
     const rnum = p.random(config.minimumVelocity, config.maximumVelocity);
     const rnum2 = p.random(config.velocityDivisor);
     const total = Math.floor(p.width / (config.radius * 2)) * 10;
@@ -84,7 +81,6 @@ export function drawHeroSketch(
         p.height,
       );
       p.fill(config.colors[colors[index]]);
-      // p.stroke(0)
       p.circle(x, y, config.radius * 2);
       if (animationEnabled) angles[index] += anglesV[index];
     }

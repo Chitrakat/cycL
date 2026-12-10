@@ -26,16 +26,19 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
   const selected = phases[Math.min(activeIndex, phases.length - 1)];
 
   return (
-    <section aria-label="Workout profile" className="font-sans">
-      <p className="mb-3 text-xs font-medium text-cy-muted">
+    <section aria-label="Workout profile" className="workout-profile font-sans">
+      <div className="workout-profile__heading">
+        <h3>Effort</h3>
+        <p>
         <Num>{formatMinutes(summary.totalSeconds)}</Num> min
         <span aria-hidden="true"> · </span>
         <Num>{phases.length}</Num> phases
         <span aria-hidden="true"> · </span>
         <Num>{summary.averageIntensity}</Num>% FTP average
-      </p>
+        </p>
+      </div>
 
-      <div className="flex h-[140px] w-full items-end overflow-hidden rounded-sm bg-cy-surface px-1 pt-2">
+      <div className="workout-profile__bars">
         {phases.map((phase, index) => {
           const zone = profileZoneForSegment(phase);
           const height = Math.max(14, Math.min(100, (intensityMidpoint(phase) / 130) * 100));
@@ -45,7 +48,7 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
             <button
               key={`${phase.blockId ?? phase.role}-${index}`}
               type="button"
-              className="group flex h-full min-w-0 flex-1 items-end px-px focus-visible:z-10"
+              className="workout-profile__bar-button group"
               style={{ flexGrow: phase.durationSeconds }}
               onClick={() => setActiveIndex(index)}
               onMouseEnter={() => setActiveIndex(index)}
@@ -53,10 +56,10 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
               aria-label={`${formatPhase(phase.role)}, ${formatDuration(phase.durationSeconds)}`}
             >
               <span
-                className={`block w-full transition-opacity ${isActive || isCurrent ? "opacity-100" : "opacity-70"} group-hover:opacity-100`}
+                className={`workout-profile__bar ${isActive || isCurrent ? "opacity-100" : "opacity-70"} group-hover:opacity-100`}
                 style={{
                   height: `${height}%`,
-                  backgroundColor: `var(--zone-${zone})`,
+                  backgroundColor: profileBarColor(zone),
                   boxShadow: isCurrent ? "inset 0 0 0 2px #fff" : undefined,
                 }}
               />
@@ -64,8 +67,12 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
           );
         })}
       </div>
+      <div className="workout-profile__scale num" aria-hidden="true">
+        <span>0</span>
+        <span>{formatMinutes(summary.totalSeconds)}</span>
+      </div>
 
-      <p className="mt-3 min-h-10 font-body text-sm leading-5 text-cy-text">
+      <p className="workout-profile__detail">
         <span className="font-bold capitalize">{formatPhase(selected.role)}</span>
         <span aria-hidden="true"> · </span>
         <Num>{formatDuration(selected.durationSeconds)}</Num>
@@ -102,4 +109,12 @@ function formatCadence(phase: WorkoutSegment) {
   if (min === null || max === null) return "cadence unavailable";
   const target = Math.round((min + max) / 2);
   return <><Num>{target}</Num> rpm</>;
+}
+
+function profileBarColor(zone: number) {
+  if (zone <= 1) return "#2eaa32";
+  if (zone <= 2) return "#62b30f";
+  if (zone <= 3) return "#ffd21f";
+  if (zone <= 4) return "#ff9727";
+  return "#ff3b43";
 }

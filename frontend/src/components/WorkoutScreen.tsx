@@ -1,8 +1,23 @@
-import { Pause, Play, SkipForward } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowLeft, Pause, Play, Settings, SkipForward, Square } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import {
+  CIRCLE_STYLES,
+  DEFAULT_CIRCLE_STYLE_ID,
+  circleStyleById,
+} from "../circleStyles/registry";
+import { LIVE_WORKOUT_COPY, SEGMENT_LABEL } from "../content/liveWorkout";
 import { themeByZoneColor, zoneColorFromLevel } from "../lib/zone";
-import type { WorkoutSession } from "../types";
-import { WorkoutOrb } from "./WorkoutOrb";
+import type { WorkoutSegment, WorkoutSession } from "../types";
+import { Num } from "./Num";
 
 interface WorkoutScreenProps {
   session: WorkoutSession | null;
@@ -10,6 +25,8 @@ interface WorkoutScreenProps {
   paused: boolean;
   onSkipZone: (secondsToSkip: number) => void;
   onTogglePause: () => void;
+  onBack: () => void;
+  onStop: () => void;
   eventError: string | null;
   onFeedback: (rating: "too_easy" | "right" | "too_hard") => void;
 }
@@ -35,7 +52,21 @@ function ftpRangeLabel(min: number | null, max: number | null) {
   return min === max ? String(min) : `${min}–${max}`;
 }
 
-export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onTogglePause, eventError, onFeedback }: WorkoutScreenProps) {
+export function WorkoutScreen({
+  session,
+  elapsedSeconds,
+  paused,
+  onSkipZone,
+  onTogglePause,
+  onBack,
+  onStop,
+  eventError,
+  onFeedback,
+}: WorkoutScreenProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [circleStyleId, setCircleStyleId] = useState(readCircleStyleId);
+  const circleStyle = circleStyleById(circleStyleId);
+
   const stats = useMemo(() => {
     if (!session) {
       return {
@@ -53,6 +84,9 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
         confidence: null,
         inferred: null,
         repetition: null,
+        currentIndex: 0,
+        phaseProgress: 0,
+        currentDuration: 0,
       };
     }
 
@@ -72,7 +106,10 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
     }
 
     const current = session.segments[currentIndex];
-    const next = session.segments[Math.min(currentIndex + 1, session.segments.length - 1)];
+    const next =
+      currentIndex < session.segments.length - 1
+        ? session.segments[currentIndex + 1]
+        : null;
     const segmentElapsed = Math.max(0, workoutElapsed - cursor);
     const zoneRemaining =
       workoutElapsed >= totalSeconds
@@ -84,7 +121,7 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
       phase: current.role,
       trainingZone: current.trainingZone,
       rpe: current.rpe,
-      nextPhase: currentIndex === session.segments.length - 1 ? null : next.role,
+      nextPhase: next,
       zoneRemaining,
       workoutRemaining: Math.max(0, totalSeconds - workoutElapsed),
       cadenceMin: current.cadenceRpmMin,
@@ -94,8 +131,20 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
       confidence: current.confidence,
       inferred: current.inferred,
       repetition: current.repetition,
+      currentIndex,
+      phaseProgress: Math.min(1, segmentElapsed / current.durationSeconds),
+      currentDuration: current.durationSeconds,
     };
   }, [elapsedSeconds, session]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSettingsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [settingsOpen]);
 
   if (!session) {
     return (
@@ -109,19 +158,69 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
 
   const zoneColor = zoneColorFromLevel(stats.zone ?? 1);
   const theme = themeByZoneColor(zoneColor);
+  const nextZone = stats.nextPhase?.displayZone ?? 1;
+  const nextZoneColor = zoneColorFromLevel(nextZone);
+  const nextTheme = themeByZoneColor(nextZoneColor);
   const cadence = stats.cadenceMin === null || stats.cadenceMax === null
     ? null
     : Math.round((stats.cadenceMin + stats.cadenceMax) / 2);
+  const Circle = circleStyle.component;
 
   return (
-    <div className="rounded-2xl bg-black p-4 lg:p-6">
+    <div className="live-workout">
+      <div className="live-workout__toolbar">
+        <button
+          type="button"
+          onClick={onBack}
+          className="live-workout__icon-button"
+          aria-label={LIVE_WORKOUT_COPY.back}
+        >
+          <ArrowLeft aria-hidden="true" />
+        </button>
+
+        <div className="live-workout__settings">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((open) => !open)}
+            className="live-workout__icon-button"
+            aria-label={LIVE_WORKOUT_COPY.settingsLabel}
+            aria-expanded={settingsOpen}
+          >
+            <Settings aria-hidden="true" />
+          </button>
+          {settingsOpen ? (
+            <section className="live-workout__settings-panel" aria-label={LIVE_WORKOUT_COPY.display}>
+              <h2>{LIVE_WORKOUT_COPY.display}</h2>
+              <fieldset>
+                <legend>{LIVE_WORKOUT_COPY.circleStyle}</legend>
+                {CIRCLE_STYLES.map((style) => (
+                  <label key={style.id} className="live-workout__style-option">
+                    <input
+                      type="radio"
+                      name="circle-style"
+                      value={style.id}
+                      checked={style.id === circleStyleId}
+                      onChange={() => {
+                        setCircleStyleId(style.id);
+                        saveCircleStyleId(style.id);
+                      }}
+                    />
+                    <span>{style.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </section>
+          ) : null}
+        </div>
+      </div>
+
       {eventError ? (
-        <div role="alert" className="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">
+        <div role="alert" className="live-workout__alert">
           {eventError}
         </div>
       ) : null}
       {workoutComplete ? (
-        <div className="mb-4 rounded-2xl border border-cy-orange/30 bg-cy-orange/10 px-4 py-3 text-center">
+        <div className="live-workout__complete">
           <p className="text-lg font-medium text-cy-orange">Workout complete. Nice work.</p>
           <p className="mt-2 text-sm text-cy-muted">How did the difficulty feel?</p>
           <div className="mt-2 flex justify-center gap-2">
@@ -143,66 +242,106 @@ export function WorkoutScreen({ session, elapsedSeconds, paused, onSkipZone, onT
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:items-start">
-        <div>
-          <div className={`mx-auto w-[230px] rounded-xl border border-white/10 bg-black py-2 text-center text-sm tracking-[0.2em] text-cy-muted ${theme.glowClass}`}>
-            NEXT: {stats.nextPhase ? phaseName(stats.nextPhase) : "FINISH"}
-          </div>
-
+      <div className="live-workout__layout">
+        <section className="live-workout__visual" aria-label="Current zone">
           {stats.zone !== null && cadence !== null ? (
-            <WorkoutOrb zone={stats.zone} zoneColor={zoneColor} rpm={cadence} paused={paused} />
+            <Circle
+              zone={stats.zone}
+              zoneColor={zoneColor}
+              targetRpm={cadence}
+              phaseProgress={stats.phaseProgress}
+              isPaused={paused}
+            />
           ) : (
-            <div className="mx-auto mt-4 flex h-56 w-56 items-center justify-center rounded-full border border-white/10 bg-white/5 p-6 text-center text-sm text-cy-muted">
+            <div className="live-circle live-circle--empty">
               {stats.phase ? phaseName(stats.phase) : "Target unavailable"}
             </div>
           )}
-        </div>
-
-        <div className="space-y-4">
-          <div className="rounded-xl bg-cy-surface p-3">
-            <div className="rounded-xl bg-cy-card p-4 text-center">
-              <p className="mb-3 text-lg font-bold uppercase tracking-[0.16em] text-cy-orange">
-                {stats.phase ? phaseName(stats.phase) : "Current phase"}
-                {stats.repetition ? ` · Rep ${stats.repetition}` : ""}
-              </p>
-              <p className="text-6xl font-bold text-cy-text">{toClock(stats.zoneRemaining)}</p>
-              <p className="mt-1 text-sm tracking-[0.2em] text-cy-muted">TIME IN PHASE</p>
-              <p className="mt-4 text-4xl text-cy-text">{toClock(stats.workoutRemaining)}</p>
-              <p className="text-sm tracking-[0.2em] text-cy-muted">TIME REMAINING</p>
-              <div className="mt-5 grid grid-cols-2 gap-2 text-left">
-                <Target label="% FTP" value={ftpRangeLabel(stats.intensityPercentMin, stats.intensityPercentMax)} themeColor={theme.core} />
-                <Target label="Cadence" value={cadenceLabel(stats.cadenceMin, stats.cadenceMax)} />
-                <Target label="RPE / zone" value={`${stats.rpe ?? "Unavailable"}${stats.trainingZone ? ` · ${stats.trainingZone}` : ""}`} />
-                <Target
-                  label="Target confidence"
-                  value={stats.confidence === null ? "Unavailable" : `${Math.round(stats.confidence * 100)}%${stats.inferred ? " inferred" : ""}`}
+          <div className="live-next">
+            {stats.nextPhase ? (
+              <>
+                <span className="live-next__line" aria-hidden="true" />
+                <span>{LIVE_WORKOUT_COPY.next}</span>
+                <span
+                  className="live-next__dot"
+                  style={{ backgroundColor: nextTheme.core }}
+                  aria-hidden="true"
                 />
-              </div>
+                <Num>{nextZone} · {stats.nextPhase.trainingZone ?? phaseName(stats.nextPhase.role)}</Num>
+                <span aria-hidden="true">·</span>
+                <Num>{toClock(stats.nextPhase.durationSeconds)}</Num>
+              </>
+            ) : (
+              <span>{LIVE_WORKOUT_COPY.lastZone}</span>
+            )}
+          </div>
+        </section>
+
+        <section className="live-workout__readout">
+          <header className="live-workout__header">
+            {stats.phase ? phaseName(stats.phase) : "Current phase"} · {SEGMENT_LABEL}{" "}
+            <Num>{stats.repetition ?? stats.currentIndex + 1}</Num> ·{" "}
+            <Num>{toClock(stats.currentDuration)}</Num>
+          </header>
+
+          <div className="live-timers">
+            <div className="live-timer live-timer--phase">
+              <Num className="live-timer__value">{toClock(stats.zoneRemaining)}</Num>
+              <p>{LIVE_WORKOUT_COPY.timeInPhase}</p>
+            </div>
+            <div className="live-timer live-timer--total">
+              <Num className="live-timer__value">{toClock(stats.workoutRemaining)}</Num>
+              <p>{LIVE_WORKOUT_COPY.totalTimeRemaining}</p>
             </div>
           </div>
 
-          <div className="flex items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => onSkipZone(stats.zoneRemaining)}
-              disabled={workoutComplete}
-              className="flex items-center gap-2 rounded-full bg-cy-orange px-5 py-4 text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="Skip current zone"
-            >
-              <SkipForward className="h-6 w-6" />
-              <span className="text-sm font-bold uppercase tracking-[0.18em]">Skip Zone</span>
-            </button>
+          <div className="live-workout__stats">
+            <Target
+              label={LIVE_WORKOUT_COPY.ftp}
+              value={ftpRangeLabel(stats.intensityPercentMin, stats.intensityPercentMax)}
+              themeColor={theme.core}
+            />
+            <Target
+              label={LIVE_WORKOUT_COPY.cadence}
+              value={cadenceLabel(stats.cadenceMin, stats.cadenceMax)}
+            />
+            <Target
+              label={LIVE_WORKOUT_COPY.rpeZone}
+              value={`${stats.rpe ?? "Unavailable"}${stats.trainingZone ? ` · ${stats.trainingZone}` : ""}`}
+            />
+          </div>
+
+          <div className="live-workout__controls">
             <button
               type="button"
               onClick={onTogglePause}
-              className="rounded-full bg-cy-orange p-4 text-black transition hover:brightness-110"
-              aria-label={paused ? "Resume workout" : "Pause workout"}
+              disabled={workoutComplete}
+              className="live-control live-control--pause"
+              aria-label={paused ? LIVE_WORKOUT_COPY.resumeLabel : LIVE_WORKOUT_COPY.pauseLabel}
             >
-              {paused ? <Play className="h-7 w-7" /> : <Pause className="h-7 w-7" />}
+              {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+              <span>{paused ? LIVE_WORKOUT_COPY.resume : LIVE_WORKOUT_COPY.pause}</span>
             </button>
+            <HoldButton
+              durationMs={800}
+              onHold={() => onSkipZone(stats.zoneRemaining)}
+              disabled={workoutComplete}
+              ariaLabel={LIVE_WORKOUT_COPY.skipLabel}
+              icon={<SkipForward aria-hidden="true" />}
+              label={LIVE_WORKOUT_COPY.holdToSkip}
+            />
+            <HoldButton
+              durationMs={1200}
+              onHold={onStop}
+              ariaLabel={LIVE_WORKOUT_COPY.stopLabel}
+              icon={<Square aria-hidden="true" />}
+              label={LIVE_WORKOUT_COPY.holdToStop}
+            />
           </div>
-        </div>
+        </section>
       </div>
+
+      <PhaseTimeline segments={session.segments} currentIndex={stats.currentIndex} />
     </div>
   );
 }
@@ -217,11 +356,160 @@ function Target({
   themeColor?: string;
 }) {
   return (
-    <div className="rounded-lg bg-black/25 p-3">
-      <p className="text-xs uppercase tracking-[0.12em] text-cy-muted">{label}</p>
-      <p className="mt-1 text-lg font-bold text-cy-text" style={themeColor ? { color: themeColor } : undefined}>
+    <div className="live-stat">
+      <p>{label}</p>
+      <span
+        className="live-stat__value num"
+        style={themeColor ? { color: themeColor } : undefined}
+      >
         {value}
-      </p>
+      </span>
     </div>
   );
+}
+
+function PhaseTimeline({
+  segments,
+  currentIndex,
+}: {
+  segments: WorkoutSegment[];
+  currentIndex: number;
+}) {
+  return (
+    <div
+      className="live-timeline"
+      role="img"
+      aria-label={`Phase ${currentIndex + 1} of ${segments.length}`}
+    >
+      {segments.map((segment, index) => {
+        const color = themeByZoneColor(zoneColorFromLevel(segment.displayZone ?? 1)).core;
+        return (
+          <span
+            key={`${segment.blockId ?? segment.role}-${index}`}
+            className={`live-timeline__dot${index === currentIndex ? " live-timeline__dot--current" : ""}`}
+            style={{
+              backgroundColor: color,
+              opacity: index < currentIndex ? 0.35 : 1,
+              "--dot-size": `${Math.max(4, Math.min(11, 500 / segments.length))}px`,
+            } as CSSProperties}
+            aria-hidden="true"
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function HoldButton({
+  durationMs,
+  onHold,
+  disabled = false,
+  ariaLabel,
+  icon,
+  label,
+}: {
+  durationMs: number;
+  onHold: () => void;
+  disabled?: boolean;
+  ariaLabel: string;
+  icon: ReactNode;
+  label: string;
+}) {
+  const [progress, setProgress] = useState(0);
+  const animationRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number | null>(null);
+  const firedRef = useRef(false);
+
+  const cancel = () => {
+    if (animationRef.current !== null) {
+      window.cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+    }
+    startedAtRef.current = null;
+    firedRef.current = false;
+    setProgress(0);
+  };
+
+  const begin = () => {
+    if (disabled || startedAtRef.current !== null) return;
+    startedAtRef.current = performance.now();
+    firedRef.current = false;
+    const tick = (now: number) => {
+      if (startedAtRef.current === null) return;
+      const nextProgress = Math.min(1, (now - startedAtRef.current) / durationMs);
+      setProgress(nextProgress);
+      if (nextProgress >= 1) {
+        if (!firedRef.current) {
+          firedRef.current = true;
+          onHold();
+        }
+        animationRef.current = null;
+        return;
+      }
+      animationRef.current = window.requestAnimationFrame(tick);
+    };
+    animationRef.current = window.requestAnimationFrame(tick);
+  };
+
+  useEffect(() => cancel, []);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    begin();
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) begin();
+  };
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="live-control live-control--hold"
+      aria-label={ariaLabel}
+      onPointerDown={onPointerDown}
+      onPointerUp={cancel}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
+      onKeyDown={onKeyDown}
+      onKeyUp={(event) => {
+        if (event.key === "Enter" || event.key === " ") cancel();
+      }}
+      onBlur={cancel}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span
+        className="live-control__hold-fill"
+        style={{ width: `${progress * 100}%` }}
+        aria-hidden="true"
+      />
+      <span className="live-control__content">
+        {icon}
+        <span>{label}</span>
+      </span>
+    </button>
+  );
+}
+
+function readCircleStyleId() {
+  try {
+    const saved = window.localStorage.getItem("cycly.circleStyle");
+    return saved && CIRCLE_STYLES.some((style) => style.id === saved)
+      ? saved
+      : DEFAULT_CIRCLE_STYLE_ID;
+  } catch {
+    return DEFAULT_CIRCLE_STYLE_ID;
+  }
+}
+
+function saveCircleStyleId(id: string) {
+  try {
+    window.localStorage.setItem("cycly.circleStyle", id);
+  } catch {
+    // Display preference persistence is optional.
+  }
 }

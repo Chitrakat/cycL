@@ -5,8 +5,8 @@ export const heroSketchConfig = {
   seed: 2001,
   frameRate: 30,
   radius: 150,
-  minimumVelocity: 0.02,
-  maximumVelocity: 1,
+  minimumVelocity: 0.04,
+  maximumVelocity: 0.06,
   velocityDivisor: 4000,
   backgroundTrail: 90,
   // bm: "DIFFERENCE"

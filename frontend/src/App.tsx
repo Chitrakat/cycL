@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
-import { BottomNav } from "./components/BottomNav";
 import { AboutScreen } from "./components/AboutScreen";
 import { GenerateWorkoutModal } from "./components/GenerateWorkoutModal";
 import { HomeScreen } from "./components/HomeScreen";
@@ -129,6 +128,26 @@ function App() {
     setPaused((value) => !value);
   };
 
+  const handleBackFromWorkout = () => {
+    if (!paused && session && elapsed < session.durationMinutes * 60) {
+      persistEvent("pause", elapsed);
+      setPaused(true);
+    }
+    setScreen("home");
+  };
+
+  const handleStopWorkout = () => {
+    if (session && elapsed < session.durationMinutes * 60) {
+      persistEvent("abandon", elapsed);
+    }
+    setSession(null);
+    setElapsed(0);
+    setPaused(false);
+    setEventError(null);
+    completedSessionRef.current = null;
+    setScreen("home");
+  };
+
   const handleGenerate = async () => {
     setGenerationError(null);
     try {
@@ -184,13 +203,8 @@ function App() {
     setModalOpen(false);
   };
 
-  const workoutShellClass = useMemo(
-    () => "mx-auto min-h-screen w-full max-w-[1200px] px-3 py-4 md:px-8",
-    [],
-  );
-
   return (
-    <div className={screen === "workout" ? workoutShellClass : "min-h-screen bg-black"}>
+    <div className={screen === "workout" ? "min-h-[100dvh] w-full bg-black" : "min-h-screen bg-black"}>
       {screen === "home" ? (
         <HomeScreen
           hasActiveWorkout={session !== null}
@@ -203,25 +217,17 @@ function App() {
       ) : screen === "about" ? (
         <AboutScreen onClose={() => setScreen("home")} />
       ) : (
-        <main className="mx-auto w-full max-w-[420px] rounded-[34px] border border-white/15 bg-black/60 p-4 shadow-[0_30px_60px_rgba(0,0,0,0.45)] lg:max-w-none lg:rounded-[40px] lg:p-6">
+        <main className="min-h-[100dvh] w-full bg-black">
           <WorkoutScreen
             session={session}
             elapsedSeconds={elapsed}
             paused={paused}
             onSkipZone={handleSkipZone}
             onTogglePause={handleTogglePause}
+            onBack={handleBackFromWorkout}
+            onStop={handleStopWorkout}
             eventError={eventError}
             onFeedback={(rating) => persistEvent("feedback", elapsed, { difficulty_rating: rating })}
-          />
-
-          <BottomNav
-            active="workout"
-            onHome={() => {
-              if (session && elapsed < session.durationMinutes * 60) {
-                persistEvent("abandon", elapsed);
-              }
-              setScreen("home");
-            }}
           />
         </main>
       )}

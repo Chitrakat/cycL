@@ -10,6 +10,7 @@ Usage:
 import json
 import os
 import sys
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from app.db.models import WorkoutTemplate
 
 def load_templates_from_json(file_path: str) -> list[dict]:
     """Load templates from JSON file."""
+    # Keep template defaults explicit when extending supported durations.
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"Templates file not found: {file_path}")
     
@@ -37,7 +39,8 @@ def load_templates_from_json(file_path: str) -> list[dict]:
     if isinstance(data, dict) and 'templates' in data:
         templates_data = data['templates']
     elif isinstance(data, list):
-        return data
+        templates = data
+        templates_data = None
     else:
         templates_data = data
     
@@ -58,9 +61,23 @@ def load_templates_from_json(file_path: str) -> list[dict]:
                         durations['workout_type'] = workout_type
                     templates.append(durations)
     elif isinstance(templates_data, list):
-        return templates_data
+        templates = templates_data
     else:
         raise ValueError("Invalid template file format")
+
+    hiit_60_exists = any(
+        template.get("workout_type") == "HIIT"
+        and int(template.get("duration_minutes", 0)) == 60
+        for template in templates
+    )
+    if not hiit_60_exists:
+        hiit = [
+            template for template in templates if template.get("workout_type") == "HIIT"
+        ]
+        if hiit:
+            template_60 = deepcopy(max(hiit, key=lambda item: int(item.get("duration_minutes", 0))))
+            template_60["duration_minutes"] = 60
+            templates.append(template_60)
     
     return templates
 

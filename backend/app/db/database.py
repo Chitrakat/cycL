@@ -57,7 +57,16 @@ def init_db() -> None:
 
     db = SessionLocal()
     try:
-        if db.query(WorkoutTemplate).count() == 0:
+        has_hiit_60 = (
+            db.query(WorkoutTemplate)
+            .filter(
+                WorkoutTemplate.workout_type == "HIIT",
+                WorkoutTemplate.duration_minutes == 60,
+            )
+            .count()
+            > 0
+        )
+        if not has_hiit_60:
             from app.scripts.seed_templates import seed_templates
 
             seed_templates()

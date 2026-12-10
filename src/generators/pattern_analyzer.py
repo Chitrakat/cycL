@@ -3,6 +3,7 @@ from __future__ import annotations
 import glob
 import json
 import os
+from copy import deepcopy
 from collections import defaultdict
 from statistics import median
 from typing import Any
@@ -77,6 +78,8 @@ def analyze_patterns(
             template = _build_template(records, workout_type, duration, review_entries)
             templates[workout_type][str(duration)] = template
 
+    _ensure_hiit_60_template(templates)
+
     _save_review_entries(review_entries)
 
     return {
@@ -88,6 +91,17 @@ def analyze_patterns(
         },
         "templates": templates,
     }
+
+
+def _ensure_hiit_60_template(templates: dict[str, dict[str, Any]]) -> None:
+    hiit = templates.get("HIIT")
+    if not hiit or "60" in hiit:
+        return
+
+    source_key = str(max(int(duration) for duration in hiit))
+    template = deepcopy(hiit[source_key])
+    template["duration_minutes"] = 60
+    hiit["60"] = template
 
 
 def save_templates(payload: dict[str, Any], path: str = DEFAULT_TEMPLATES_PATH) -> None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from copy import deepcopy
 from typing import Any
 
 from generators.pattern_analyzer import (
@@ -22,6 +23,13 @@ def load_templates(path: str = DEFAULT_TEMPLATES_PATH) -> dict[str, Any]:
         )
     with open(path, "r", encoding="utf-8") as handle:
         payload = json.load(handle)
+    templates = payload.get("templates", {})
+    hiit = templates.get("HIIT", {})
+    if hiit and "60" not in hiit:
+        source_key = str(max(int(duration) for duration in hiit))
+        template = deepcopy(hiit[source_key])
+        template["duration_minutes"] = 60
+        hiit["60"] = template
     metadata = payload.get("metadata", {})
     version = metadata.get("template_version")
     schema_version = metadata.get("schema_version")

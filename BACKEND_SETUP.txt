@@ -1,0 +1,32 @@
+Cyc.ly backend setup (macOS/Linux)
+
+From the repository root:
+
+1. Create and activate a virtual environment (only needed once)
+   python3 -m venv .venv
+   source .venv/bin/activate
+
+2. Install backend dependencies (only needed once)
+   python -m pip install -r backend/requirements.txt
+
+3. Start the API
+   cd backend
+   uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+The backend will seed and use the local SQLite database in backend/cycl.db.
+Keep this terminal running.
+
+Useful URLs:
+   API health: http://127.0.0.1:8000/health
+   API docs:   http://127.0.0.1:8000/docs
+   API base:   http://127.0.0.1:8000/api/v1
+
+Optional frontend connection:
+   VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
+
+Troubleshooting:
+   If the backend is not running locally, frontend requests normally show
+   "Could not connect to the workout service..." rather than an HTTP 500.
+   "Could not load workout types (HTTP 500)..." means the frontend reached a
+   service that returned an internal server error. Check the backend terminal
+   for startup/database errors and confirm /health is returning {"status":"healthy"}.

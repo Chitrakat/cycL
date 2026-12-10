@@ -36,7 +36,7 @@ export function drawHeroSketch(
     for (let index = 0; index < total; index += 1) {
       angles[index] = p.map(index, 0, total, 0, p.TWO_PI);
       anglesV[index] = rnum + index / rnum2;
-      colors[index] = Math.floor(p.random(config.colors.length));
+      colors[index] = index % config.colors.length;
     }
   };
 

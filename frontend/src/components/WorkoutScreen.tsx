@@ -41,12 +41,6 @@ function phaseName(role: string) {
   return role.replaceAll("_", " ");
 }
 
-function cadenceLabel(min: number | null, max: number | null) {
-  if (min === null || max === null) return "Unavailable";
-  const target = Math.round((min + max) / 2);
-  return min === max ? `${target} rpm` : `${target} rpm (${min}–${max})`;
-}
-
 function ftpRangeLabel(min: number | null, max: number | null) {
   if (min === null || max === null) return "Unavailable";
   return min === max ? String(min) : `${min}–${max}`;
@@ -303,11 +297,13 @@ export function WorkoutScreen({
             />
             <Target
               label={LIVE_WORKOUT_COPY.cadence}
-              value={cadenceLabel(stats.cadenceMin, stats.cadenceMax)}
+              value={cadenceTargetLabel(stats.cadenceMin, stats.cadenceMax)}
+              secondary={cadenceRangeLabel(stats.cadenceMin, stats.cadenceMax)}
             />
             <Target
               label={LIVE_WORKOUT_COPY.rpeZone}
-              value={`${stats.rpe ?? "Unavailable"}${stats.trainingZone ? ` · ${stats.trainingZone}` : ""}`}
+              value={stats.rpe === null ? "Unavailable" : String(stats.rpe)}
+              secondary={stats.trainingZone ?? undefined}
             />
           </div>
 
@@ -349,10 +345,12 @@ export function WorkoutScreen({
 function Target({
   label,
   value,
+  secondary,
   themeColor,
 }: {
   label: string;
   value: string;
+  secondary?: string;
   themeColor?: string;
 }) {
   return (
@@ -363,6 +361,7 @@ function Target({
         style={themeColor ? { color: themeColor } : undefined}
       >
         {value}
+        {secondary ? <span className="live-stat__secondary">{secondary}</span> : null}
       </span>
     </div>
   );
@@ -421,6 +420,7 @@ function HoldButton({
   const firedRef = useRef(false);
 
   const cancel = () => {
+    if (firedRef.current && animationRef.current !== null) return;
     if (animationRef.current !== null) {
       window.cancelAnimationFrame(animationRef.current);
       animationRef.current = null;
@@ -441,7 +441,14 @@ function HoldButton({
       if (nextProgress >= 1) {
         if (!firedRef.current) {
           firedRef.current = true;
-          onHold();
+          animationRef.current = window.requestAnimationFrame(() => {
+            animationRef.current = null;
+            startedAtRef.current = null;
+            firedRef.current = false;
+            setProgress(0);
+            onHold();
+          });
+          return;
         }
         animationRef.current = null;
         return;
@@ -484,7 +491,10 @@ function HoldButton({
     >
       <span
         className="live-control__hold-fill"
-        style={{ width: `${progress * 100}%` }}
+        style={{
+          width: `${progress * 100}%`,
+          transitionDuration: progress > 0 ? "0ms" : "120ms",
+        }}
         aria-hidden="true"
       />
       <span className="live-control__content">
@@ -493,6 +503,16 @@ function HoldButton({
       </span>
     </button>
   );
+}
+
+function cadenceTargetLabel(min: number | null, max: number | null) {
+  if (min === null || max === null) return "Unavailable";
+  return `${Math.round((min + max) / 2)} rpm`;
+}
+
+function cadenceRangeLabel(min: number | null, max: number | null) {
+  if (min === null || max === null || min === max) return undefined;
+  return `(${min}–${max})`;
 }
 
 function readCircleStyleId() {

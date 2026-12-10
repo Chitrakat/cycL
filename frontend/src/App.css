@@ -279,8 +279,8 @@
   display: block;
   font-size: clamp(64px, min(11vw, 16dvh), 168px);
   font-weight: 650;
-  line-height: 0.88;
-  letter-spacing: -0.075em;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
   text-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
 }
 
@@ -292,7 +292,7 @@
 
 .live-timer--total .live-timer__value {
   font-size: clamp(32px, min(4.95vw, 7.2dvh), 76px);
-  letter-spacing: -0.055em;
+  letter-spacing: -0.025em;
 }
 
 .live-workout__stats {

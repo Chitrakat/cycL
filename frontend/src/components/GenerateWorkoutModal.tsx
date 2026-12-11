@@ -96,7 +96,7 @@ export function GenerateWorkoutModal({
             <button
               type="button"
               onClick={onBackToOptions}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/12 text-white transition-colors hover:bg-white/10"
+              className="live-workout__icon-button shrink-0"
               aria-label="Back to workout options"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />

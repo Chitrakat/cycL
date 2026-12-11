@@ -523,7 +523,12 @@ function cadenceRangeLabel(min: number | null, max: number | null) {
 function readCircleStyleId() {
   try {
     const saved = window.localStorage.getItem("cycly.circleStyle");
-    const migrated = saved === "home" ? "beat" : saved;
+    const migrated =
+      saved === "home"
+        ? "beat"
+        : saved === "minimal"
+          ? "tick"
+          : saved;
     return migrated && CIRCLE_STYLES.some((style) => style.id === migrated)
       ? migrated
       : DEFAULT_CIRCLE_STYLE_ID;

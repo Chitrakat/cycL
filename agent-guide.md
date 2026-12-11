@@ -289,11 +289,12 @@ Recent live-screen changes include:
 - Back and hold-to-stop controls.
 - Hold-to-skip behavior.
 - A reusable workout profile/timeline.
-- Circle-style customization with `Minimal` (the original display), `Beat`
+- Circle-style customization with `Tick` (the original display), `Beat`
   (a single outlined circle with a zone number, whose size and glow pulse
   together on a sine wave at the target cadence), and `Minimal Beat` (the
   original three-circle/tick display with a beat each time either tick crosses
-  12 o'clock).
+  12 o'clock), plus `Beat Tick` (the Beat ring with one cadence tick that
+  rotates and moves outward with the pulse).
 - Slightly expanded live timer leading and fixed line-height/letter-spacing.
 
 Bottom navigation is only rendered with the live workout screen. It is not

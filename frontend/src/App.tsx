@@ -27,6 +27,7 @@ function App() {
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [eventError, setEventError] = useState<string | null>(null);
   const completedSessionRef = useRef<number | null>(null);
+  const previewCacheRef = useRef<Map<string, WorkoutSession>>(new Map());
 
   const [picker, setPicker] = useState<WorkoutPickerState>({
     durationMinutes: 30,
@@ -133,6 +134,7 @@ function App() {
       persistEvent("pause", elapsed);
       setPaused(true);
     }
+    setPreviewSession(null);
     setScreen("home");
   };
 
@@ -144,12 +146,21 @@ function App() {
     setElapsed(0);
     setPaused(false);
     setEventError(null);
+    setPreviewSession(null);
+    setGenerationError(null);
     completedSessionRef.current = null;
     setScreen("home");
   };
 
   const handleGenerate = async () => {
     setGenerationError(null);
+    const cacheKey = workoutPickerKey(picker);
+    const cached = previewCacheRef.current.get(cacheKey);
+    if (cached) {
+      setPreviewSession(cached);
+      setLoadingGenerate(false);
+      return;
+    }
     try {
       setLoadingGenerate(true);
       const generated = await generateWorkoutFromBackend(
@@ -159,6 +170,7 @@ function App() {
         picker.fitnessLevel,
       );
       setPreviewSession(generated);
+      previewCacheRef.current.set(cacheKey, generated);
     } catch (error) {
       setGenerationError(errorMessage(error));
     } finally {
@@ -203,12 +215,29 @@ function App() {
     setModalOpen(false);
   };
 
+  const handleOpenGenerator = () => {
+    setPreviewSession(null);
+    setGenerationError(null);
+    setModalOpen(true);
+  };
+
+  const handleCloseGenerator = () => {
+    setPreviewSession(null);
+    setGenerationError(null);
+    setModalOpen(false);
+  };
+
+  const handleBackToOptions = () => {
+    setPreviewSession(null);
+    setGenerationError(null);
+  };
+
   return (
     <div className={screen === "workout" ? "min-h-[100dvh] w-full bg-black" : "min-h-screen bg-black"}>
       {screen === "home" ? (
         <HomeScreen
           hasActiveWorkout={session !== null}
-          onOpenGenerate={() => setModalOpen(true)}
+          onOpenGenerate={handleOpenGenerator}
           onStartLive={() => {
             if (session) setScreen("workout");
           }}
@@ -241,7 +270,8 @@ function App() {
         error={generationError}
         optionsError={optionsError}
         generatedSession={previewSession}
-        onClose={() => setModalOpen(false)}
+        onClose={handleCloseGenerator}
+        onBackToOptions={handleBackToOptions}
         onStateChange={handlePickerChange}
         onGenerate={handleGenerate}
         onStart={handleStartPreview}
@@ -254,6 +284,15 @@ function App() {
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError || error instanceof Error) return error.message;
   return "Something went wrong. Please retry.";
+}
+
+function workoutPickerKey(picker: WorkoutPickerState): string {
+  return [
+    picker.workoutType,
+    picker.durationMinutes,
+    picker.difficulty,
+    picker.fitnessLevel,
+  ].join("|");
 }
 
 export default App;

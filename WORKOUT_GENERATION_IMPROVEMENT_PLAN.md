@@ -1,5 +1,71 @@
 # Cyc.ly Workout Generation: Issues and Multi-Phase Improvement Plan
 
+## Phase 11: Hard / Advanced Rider Progression and Clean Segment Timing
+
+### Objective
+
+Make advanced and hard rides genuinely more demanding without changing rider FTP, and make generated set durations visually and mechanically clean.
+
+### Hard + Advanced Policy
+
+Difficulty and rider level should remain separate controls. A hard workout is a
+hard workout for a rider at any supported level; an advanced rider receives
+advanced defaults rather than a fake FTP change.
+
+Recommended policy:
+
+| Dimension | Easy | Medium | Hard | Advanced adjustment |
+|---|---:|---:|---:|---:|
+| Warmup | 8–12 minutes | 10–15 minutes | 12–18 minutes | Add one primer |
+| High-intensity work | 12–25% | 25–40% | 40–55% | +5–10% of work time |
+| Peak FTP target | 95–105% | 105–115% | 115–125% | +3–5 percentage points |
+| Recovery ratio | 1:1 or higher | 1:1 | 1:2 recovery/work | 10–20% less recovery only when structure permits |
+| Repeat count | 1–3 | 3–5 | 5–8 | Add one repeat maximum |
+| Cadence | Stable | Type-specific | Type-specific with purposeful transitions | Permit a controlled low/high-RPM split |
+
+Rules:
+
+1. Never begin a hard or advanced workout at full main-set intensity.
+2. Use a progressive warmup, activation, main set, peak, taper/recovery, and cooldown.
+3. Keep rider FTP stable across easy, medium, and hard requests.
+4. Use intensity ranges rather than a single percentage.
+5. Add difficulty by repeat count or work duration before raising the FTP peak.
+6. Protect recovery after the highest efforts.
+7. Apply an even stronger hard/advanced policy only to workout types that support it:
+   - HIIT: repeated high-intensity efforts
+   - VO2max: shorter controlled aerobic peaks
+   - Power: lower-RPM force efforts
+   - Cadence: deliberate fast/slow cadence drills
+   - Sweet Spot: sustained threshold blocks
+   - Zone 2: remain predominantly stable and long even under hard rider settings
+
+### Clean Set Timing
+
+Every public segment duration should end in `0` or `5` seconds. The UI should
+never show values such as `1:43`, `1:26`, or unrelated odd seconds.
+
+Recommended rounding policy:
+
+```text
+1. Generate or derive a requested duration.
+2. Round each work and recovery duration to the nearest 5 seconds.
+3. Preserve the exact total workout duration as the final reconciliation target.
+4. Adjust only warmup/cooldown or neutral recovery segments for the final delta.
+5. Re-round every reconciled segment to 5-second increments.
+6. Reject or correct a generated segment whose final seconds are not 0 or 5.
+```
+
+Work durations should remain in recognizable patterns:
+
+- Short efforts: 15, 20, 25, 30, 40, 45, 60 seconds
+- Medium efforts: 90, 120, 180, 240 seconds
+- Recovery: 30, 45, 60, 75, 90, 120, 180 seconds
+- Warmup/cooldown: 5-minute multiples when possible
+
+Do not increase the requested workout duration merely to absorb rounding. If
+rounding changes total duration, reconcile from an existing adjustable recovery
+or cooldown block, then validate the final exact target.
+
 ## Purpose
 
 This document explains the current workout-generation pipeline, the main quality problems found in the repository, and the recommended order of implementation changes.

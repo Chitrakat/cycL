@@ -11,6 +11,7 @@ interface ButtonGroupProps<T extends string | number> {
   options: ButtonGroupOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  selectedTone?: "green" | "orange" | "red" | "purple" | ((value: T) => "green" | "orange" | "red" | "purple");
 }
 
 export function ButtonGroup<T extends string | number>({
@@ -18,6 +19,7 @@ export function ButtonGroup<T extends string | number>({
   options,
   value,
   onChange,
+  selectedTone = "green",
 }: ButtonGroupProps<T>) {
   return (
     <fieldset>
@@ -25,6 +27,14 @@ export function ButtonGroup<T extends string | number>({
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = option.value === value;
+          const tone =
+            typeof selectedTone === "function" ? selectedTone(option.value) : selectedTone;
+          const selectedClass = {
+            green: "bg-cy-green text-black",
+            orange: "bg-cy-orange text-black",
+            red: "bg-cy-red text-white",
+            purple: "bg-[#CF00B4] text-white",
+          }[tone];
           return (
             <button
               key={String(option.value)}
@@ -33,7 +43,7 @@ export function ButtonGroup<T extends string | number>({
               onClick={() => onChange(option.value)}
               className={`rounded-full px-4 py-2.5 font-sans text-sm font-semibold transition-colors ${
                 selected
-                  ? "bg-cy-green text-black"
+                  ? selectedClass
                   : "bg-cy-surface text-cy-text hover:bg-white/15"
               }`}
             >

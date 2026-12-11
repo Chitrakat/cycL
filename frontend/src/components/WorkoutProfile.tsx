@@ -6,9 +6,10 @@ import { Num } from "./Num";
 interface WorkoutProfileProps {
   phases: WorkoutSegment[];
   currentIndex?: number;
+  equalWidths?: boolean;
 }
 
-export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
+export function WorkoutProfile({ phases, currentIndex, equalWidths = false }: WorkoutProfileProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const summary = useMemo(() => {
     const totalSeconds = phases.reduce((sum, phase) => sum + phase.durationSeconds, 0);
@@ -26,7 +27,10 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
   const selected = phases[Math.min(activeIndex, phases.length - 1)];
 
   return (
-    <section aria-label="Workout profile" className="workout-profile font-sans">
+    <section
+      aria-label="Workout profile"
+      className={`workout-profile font-sans${equalWidths ? " workout-profile--equal" : ""}`}
+    >
       <div className="workout-profile__heading">
         <h3>Effort</h3>
         <p>
@@ -49,7 +53,7 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
               key={`${phase.blockId ?? phase.role}-${index}`}
               type="button"
               className="workout-profile__bar-button group"
-              style={{ flexGrow: phase.durationSeconds }}
+              style={{ flexGrow: equalWidths ? 1 : phase.durationSeconds }}
               onClick={() => setActiveIndex(index)}
               onMouseEnter={() => setActiveIndex(index)}
               onFocus={() => setActiveIndex(index)}
@@ -73,7 +77,7 @@ export function WorkoutProfile({ phases, currentIndex }: WorkoutProfileProps) {
       </div>
 
       <p className="workout-profile__detail">
-        <span className="font-bold capitalize">{formatPhase(selected.role)}</span>
+        <span className="capitalize">{formatPhase(selected.role)}</span>
         <span aria-hidden="true"> · </span>
         <Num>{formatDuration(selected.durationSeconds)}</Num>
         <span aria-hidden="true"> · </span>
@@ -114,7 +118,7 @@ function formatCadence(phase: WorkoutSegment) {
 function profileBarColor(zone: number) {
   if (zone <= 1) return "#2eaa32";
   if (zone <= 2) return "#62b30f";
-  if (zone <= 3) return "#ffd21f";
+  if (zone <= 3) return "#8da34f";
   if (zone <= 4) return "#ff9727";
-  return "#ff3b43";
+  return "#CF00B4";
 }

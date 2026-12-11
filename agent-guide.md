@@ -212,6 +212,29 @@ Controls use the shared `ButtonGroup` component:
 Selected segmented buttons use green. Unselected buttons use neutral dark gray.
 There is no reroll control and no native select or arrow steppers.
 
+Selections are coordinated by effort tone:
+
+- Green: 20-minute and shorter selections, recovery/zone/cadence types,
+  beginner, easy.
+- Orange: 30-minute selections, Power/Sweet Spot types, intermediate,
+  and medium.
+- Red: 40-minute selections, advanced rider level.
+- Purple: 60-minute selections and hard intensity.
+
+When previewing a workout, the sheet becomes full-screen and the profile uses
+equal-width phase bars. The preview header reads `Ready to Ride | workout type`
+and uses the live-screen back/close icon on the left.
+
+Workout previews are cached in memory in `App.tsx` by duration, workout type,
+rider level, and intensity. Returning to options and selecting the same
+combination restores the cached preview without another generation request.
+Stopping or completing a workout clears the preview state and reopening the
+generator starts in the options view.
+
+The initial Generate button stays orange. Generating replaces the settings sheet
+with a full-screen equal-width phase preview; the final Start Workout action is
+green.
+
 The reusable profile chart is `WorkoutProfile` in
 `frontend/src/components/WorkoutProfile.tsx`. It is also intended for reuse on
 the live workout screen.
@@ -266,7 +289,11 @@ Recent live-screen changes include:
 - Back and hold-to-stop controls.
 - Hold-to-skip behavior.
 - A reusable workout profile/timeline.
-- Circle-style customization support.
+- Circle-style customization with `Minimal` (the original display), `Beat`
+  (a single outlined circle with a zone number, whose size and glow pulse
+  together on a sine wave at the target cadence), and `Minimal Beat` (the
+  original three-circle/tick display with a beat each time either tick crosses
+  12 o'clock).
 - Slightly expanded live timer leading and fixed line-height/letter-spacing.
 
 Bottom navigation is only rendered with the live workout screen. It is not

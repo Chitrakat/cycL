@@ -1,14 +1,14 @@
 import type p5 from "p5";
 
 export const heroSketchConfig = {
-  colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3"],
-  frameRate: 10,
-  radius: 5,
+  colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
+  frameRate: 14,
+  radius: 50,
   initialAngle: 1,
   initialVelocity: 0.1,
   velocityDivisor: 200, //200
-  backgroundTrail: 5,
-  strokeWeight: 1,
+  backgroundTrail: 200,
+  strokeWeight: 20,
   fill: "#000000",
 } as const;
 

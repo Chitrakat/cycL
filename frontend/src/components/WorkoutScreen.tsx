@@ -59,7 +59,9 @@ export function WorkoutScreen({
 }: WorkoutScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [circleStyleId, setCircleStyleId] = useState(readCircleStyleId);
-  const circleStyle = circleStyleById(circleStyleId);
+  const circleStyleValid = CIRCLE_STYLES.some((style) => style.id === circleStyleId);
+  const selectedCircleStyleId = circleStyleValid ? circleStyleId : DEFAULT_CIRCLE_STYLE_ID;
+  const circleStyle = circleStyleById(selectedCircleStyleId);
 
   const stats = useMemo(() => {
     if (!session) {
@@ -193,7 +195,7 @@ export function WorkoutScreen({
                       type="radio"
                       name="circle-style"
                       value={style.id}
-                      checked={style.id === circleStyleId}
+                      checked={style.id === selectedCircleStyleId}
                       onChange={() => {
                         setCircleStyleId(style.id);
                         saveCircleStyleId(style.id);
@@ -226,7 +228,10 @@ export function WorkoutScreen({
               <button
                 key={value}
                 type="button"
-                onClick={() => onFeedback(value)}
+                onClick={() => {
+                  onFeedback(value);
+                  onStop();
+                }}
                 className="rounded-full border border-cy-orange/40 px-3 py-2 text-sm text-cy-orange"
               >
                 {label}
@@ -518,8 +523,9 @@ function cadenceRangeLabel(min: number | null, max: number | null) {
 function readCircleStyleId() {
   try {
     const saved = window.localStorage.getItem("cycly.circleStyle");
-    return saved && CIRCLE_STYLES.some((style) => style.id === saved)
-      ? saved
+    const migrated = saved === "home" ? "beat" : saved;
+    return migrated && CIRCLE_STYLES.some((style) => style.id === migrated)
+      ? migrated
       : DEFAULT_CIRCLE_STYLE_ID;
   } catch {
     return DEFAULT_CIRCLE_STYLE_ID;

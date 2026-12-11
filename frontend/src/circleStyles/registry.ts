@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
+import { BeatCircle } from "./BeatCircle";
 import { DefaultCircle } from "./DefaultCircle";
+import { MinimalBeatCircle } from "./MinimalBeatCircle";
 import type { CircleStyleProps } from "./types";
 
 export interface CircleStyleDefinition {
@@ -8,13 +10,23 @@ export interface CircleStyleDefinition {
   component: ComponentType<CircleStyleProps>;
 }
 
-export const DEFAULT_CIRCLE_STYLE_ID = "default";
+export const DEFAULT_CIRCLE_STYLE_ID = "minimal";
 
 export const CIRCLE_STYLES: CircleStyleDefinition[] = [
   {
     id: DEFAULT_CIRCLE_STYLE_ID,
-    label: "Default",
+    label: "Minimal",
     component: DefaultCircle,
+  },
+  {
+    id: "beat",
+    label: "Beat",
+    component: BeatCircle,
+  },
+  {
+    id: "minimal-beat",
+    label: "Minimal Beat",
+    component: MinimalBeatCircle,
   },
 ];
 

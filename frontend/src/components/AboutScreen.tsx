@@ -26,7 +26,7 @@ export function AboutScreen({ onClose }: { onClose: () => void }) {
 
         <section className="my-auto py-16">
           <h1 className="font-sans text-4xl font-semibold tracking-[-0.04em] text-white sm:text-5xl">
-            Built for the next ride.
+            Cycling with structure.
           </h1>
           <div className="mt-12 space-y-10">
             {ABOUT_COPY.paragraphs.map((paragraph) => (

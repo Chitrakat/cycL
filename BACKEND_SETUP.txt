@@ -13,6 +13,13 @@ From the repository root:
    cd backend
    uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
+Or run the all-in-one Python script from the repository root:
+   python3 scripts/run_backend.py
+
+The script creates .venv if needed, installs backend/requirements.txt,
+and starts Uvicorn at 127.0.0.1:8000. Use --skip-install to skip pip:
+   python3 scripts/run_backend.py --skip-install
+
 The backend will seed and use the local SQLite database in backend/cycl.db.
 Keep this terminal running.
 

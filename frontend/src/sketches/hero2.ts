@@ -2,13 +2,15 @@ import type p5 from "p5";
 
 export const heroSketchConfig = {
   colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
-  frameRate: 14,
+  frameRate: 30,
+  referenceFrameRate: 11,
+  refernceFrameRate: 11,
   radius: 50,
-  initialAngle: 1,
+  initialAngle: 180,
   initialVelocity: 0.1,
   velocityDivisor: 200, //200
-  backgroundTrail: 200,
-  strokeWeight: 20,
+  backgroundTrail: 70,
+  strokeWeight: 17,
   fill: "#000000",
 } as const;
 
@@ -64,6 +66,7 @@ export function drawHeroSketch(
   };
 
   p.draw = () => {
+    const elapsedScale = p.deltaTime / (1000 / config.referenceFrameRate);
     p.background(0, config.backgroundTrail);
     p.translate(p.width / 2, p.height / 2);
     p.strokeWeight(config.strokeWeight);
@@ -80,7 +83,7 @@ export function drawHeroSketch(
       p.stroke(config.colors[index % config.colors.length]);
       // p.fill(config.colors[index % config.colors.length]);
       p.circle(x, y, config.radius);
-      if (animationEnabled) angles[index] += anglesV[index];
+      if (animationEnabled) angles[index] += anglesV[index] * elapsedScale;
     }
   };
 

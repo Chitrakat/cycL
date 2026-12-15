@@ -129,15 +129,6 @@ function App() {
     setPaused((value) => !value);
   };
 
-  const handleBackFromWorkout = () => {
-    if (!paused && session && elapsed < session.durationMinutes * 60) {
-      persistEvent("pause", elapsed);
-      setPaused(true);
-    }
-    setPreviewSession(null);
-    setScreen("home");
-  };
-
   const handleStopWorkout = () => {
     if (session && elapsed < session.durationMinutes * 60) {
       persistEvent("abandon", elapsed);
@@ -253,7 +244,6 @@ function App() {
             paused={paused}
             onSkipZone={handleSkipZone}
             onTogglePause={handleTogglePause}
-            onBack={handleBackFromWorkout}
             onStop={handleStopWorkout}
             eventError={eventError}
             onFeedback={(rating) => persistEvent("feedback", elapsed, { difficulty_rating: rating })}

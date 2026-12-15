@@ -177,7 +177,7 @@ export function GenerateWorkoutModal({
             {generatedSession ? (
               <div className="generator-preview">
                 <div className="generator-preview__intro">
-                  <p>Ready to ride</p>
+                  <p>Ready to Ride</p>
                   <span>
                     <Num>{generatedSession.durationMinutes}</Num> min ·{" "}
                     <Num>{generatedSession.segments.length}</Num> phases

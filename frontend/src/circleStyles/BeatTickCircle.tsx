@@ -25,7 +25,7 @@ export function BeatTickCircle({
 
     let frame = 0;
     const startedAt = performance.now();
-    const beatDuration = 30000 / Math.max(targetRpm, 1);
+    const beatDuration = 60000 / Math.max(targetRpm, 1);
 
     const animate = (now: number) => {
       const progress = ((now - startedAt) % beatDuration) / beatDuration;

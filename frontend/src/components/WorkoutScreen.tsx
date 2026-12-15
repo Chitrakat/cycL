@@ -1,4 +1,4 @@
-import { ArrowLeft, Pause, Play, Settings, SkipForward, Square } from "lucide-react";
+import { Pause, Play, Settings, SkipForward, Square } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -25,7 +25,6 @@ interface WorkoutScreenProps {
   paused: boolean;
   onSkipZone: (secondsToSkip: number) => void;
   onTogglePause: () => void;
-  onBack: () => void;
   onStop: () => void;
   eventError: string | null;
   onFeedback: (rating: "too_easy" | "right" | "too_hard") => void;
@@ -52,12 +51,12 @@ export function WorkoutScreen({
   paused,
   onSkipZone,
   onTogglePause,
-  onBack,
   onStop,
   eventError,
   onFeedback,
 }: WorkoutScreenProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const [circleStyleId, setCircleStyleId] = useState(readCircleStyleId);
   const circleStyleValid = CIRCLE_STYLES.some((style) => style.id === circleStyleId);
   const selectedCircleStyleId = circleStyleValid ? circleStyleId : DEFAULT_CIRCLE_STYLE_ID;
@@ -138,8 +137,17 @@ export function WorkoutScreen({
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setSettingsOpen(false);
     };
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!settingsRef.current?.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener("pointerdown", closeOnOutsidePress);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("pointerdown", closeOnOutsidePress);
+    };
   }, [settingsOpen]);
 
   if (!session) {
@@ -165,16 +173,7 @@ export function WorkoutScreen({
   return (
     <div className="live-workout">
       <div className="live-workout__toolbar">
-        <button
-          type="button"
-          onClick={onBack}
-          className="live-workout__icon-button"
-          aria-label={LIVE_WORKOUT_COPY.back}
-        >
-          <ArrowLeft aria-hidden="true" />
-        </button>
-
-        <div className="live-workout__settings">
+        <div ref={settingsRef} className="live-workout__settings">
           <button
             type="button"
             onClick={() => setSettingsOpen((open) => !open)}
@@ -185,24 +184,32 @@ export function WorkoutScreen({
             <Settings aria-hidden="true" />
           </button>
           {settingsOpen ? (
-            <section className="live-workout__settings-panel" aria-label={LIVE_WORKOUT_COPY.display}>
+            <section
+              className="live-workout__settings-panel"
+              aria-label={LIVE_WORKOUT_COPY.display}
+              onClick={() => setSettingsOpen(false)}
+            >
               <h2>{LIVE_WORKOUT_COPY.display}</h2>
               <fieldset>
                 <legend>{LIVE_WORKOUT_COPY.circleStyle}</legend>
                 {CIRCLE_STYLES.map((style) => (
-                  <label key={style.id} className="live-workout__style-option">
-                    <input
-                      type="radio"
-                      name="circle-style"
-                      value={style.id}
-                      checked={style.id === selectedCircleStyleId}
-                      onChange={() => {
-                        setCircleStyleId(style.id);
-                        saveCircleStyleId(style.id);
-                      }}
-                    />
+                  <button
+                    key={style.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={style.id === selectedCircleStyleId}
+                    className="live-workout__style-option"
+                    onClick={() => {
+                      setCircleStyleId(style.id);
+                      saveCircleStyleId(style.id);
+                      setSettingsOpen(false);
+                    }}
+                  >
+                    <span className="live-workout__style-indicator" aria-hidden="true">
+                      {style.id === selectedCircleStyleId ? "●" : "○"}
+                    </span>
                     <span>{style.label}</span>
-                  </label>
+                  </button>
                 ))}
               </fieldset>
             </section>
@@ -317,7 +324,7 @@ export function WorkoutScreen({
               type="button"
               onClick={onTogglePause}
               disabled={workoutComplete}
-              className="live-control live-control--pause"
+              className={`live-control live-control--pause${paused ? " live-control--resume" : ""}`}
               aria-label={paused ? LIVE_WORKOUT_COPY.resumeLabel : LIVE_WORKOUT_COPY.pauseLabel}
             >
               {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}

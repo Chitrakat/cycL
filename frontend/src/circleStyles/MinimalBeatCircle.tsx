@@ -30,7 +30,7 @@ export function MinimalBeatCircle({
     const animate = (now: number) => {
       const progress = ((now - startedAt) % rotationDuration) / rotationDuration;
       const angle = progress * Math.PI * 2;
-      const beat = (Math.cos(angle * 2) + 1) / 2;
+      const beat = (Math.cos(angle) + 1) / 2;
       const pulse = Math.pow(beat, 3);
 
       if (ticksRef.current) {

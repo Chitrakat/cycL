@@ -35,7 +35,7 @@
   left: calc(12px + env(safe-area-inset-left));
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   pointer-events: none;
 }
 
@@ -100,13 +100,22 @@
 
 .live-workout__style-option {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: #f5f5f5;
+  background: transparent;
+  text-align: left;
 }
 
-.live-workout__style-option input {
-  accent-color: #62b30f;
+.live-workout__style-indicator {
+  width: 18px;
+  color: #62b30f;
+  font-family: sans-serif;
+  text-align: center;
 }
 
 .live-workout__alert,
@@ -154,6 +163,7 @@
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
+  max-width: calc(100% - 24px);
 }
 
 .live-circle__ring,
@@ -314,7 +324,7 @@
 }
 
 .live-workout__header {
-  color: #fff;
+  color: #a9a9a9;
   font-size: clamp(16px, 1.8vw, 25px);
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -424,6 +434,13 @@
 
 .live-control--pause {
   min-height: 68px;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  background: #1d1d1d;
+  box-shadow: none;
+}
+
+.live-control--resume {
   border-color: #ff9727;
   color: #080808;
   background: #ff9727;
@@ -619,7 +636,8 @@
 
   .live-circle,
   .live-circle--empty {
-    width: min(66vw, 43dvh);
+    width: min(62vw, 36dvh, 300px);
+    max-width: calc(100% - 24px);
   }
 
   .live-workout__readout {

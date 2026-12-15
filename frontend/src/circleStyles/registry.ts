@@ -16,22 +16,22 @@ export const DEFAULT_CIRCLE_STYLE_ID = "tick";
 export const CIRCLE_STYLES: CircleStyleDefinition[] = [
   {
     id: DEFAULT_CIRCLE_STYLE_ID,
-    label: "Tick",
+    label: "Concentric + Tick",
     component: DefaultCircle,
   },
   {
     id: "beat",
-    label: "Beat",
+    label: "Minimal Beat",
     component: BeatCircle,
   },
   {
     id: "minimal-beat",
-    label: "Minimal Beat",
+    label: "Concentric Beat + Tick",
     component: MinimalBeatCircle,
   },
   {
     id: "beat-tick",
-    label: "Beat Tick",
+    label: "Minimal Beat + Tick",
     component: BeatTickCircle,
   },
 ];

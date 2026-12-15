@@ -164,6 +164,11 @@ The live hero implementation is in
 `frontend/src/sketches/hero2.ts`, with mounting and teardown in
 `frontend/src/components/HeroCanvas.tsx`.
 
+Portrait and narrow mobile viewports use
+`frontend/src/sketches/hero2Mobile.ts`. It preserves the same visual family
+but renders more circles on a smoother sine path so they remain visible without
+the desktop sketch's sharper tangent movement.
+
 The current sketch is based on the original chaotic p5 design: a field of
 circles moves according to sine/tangent motion and changing angle values. It
 uses black trails and the existing green, orange, and red colors. All sketch
@@ -286,15 +291,13 @@ Recent live-screen changes include:
 - Current phase and total remaining timers.
 - Cadence target and range display.
 - FTP, RPE/training zone, and confidence information.
-- Back and hold-to-stop controls.
+- Hold-to-stop control; the workout screen intentionally has no back action.
 - Hold-to-skip behavior.
 - A reusable workout profile/timeline.
-- Circle-style customization with `Tick` (the original display), `Beat`
-  (a single outlined circle with a zone number, whose size and glow pulse
-  together on a sine wave at the target cadence), and `Minimal Beat` (the
-  original three-circle/tick display with a beat each time either tick crosses
-  12 o'clock), plus `Beat Tick` (the Beat ring with one cadence tick that
-  rotates and moves outward with the pulse).
+- Circle-style customization with `Concentric + Tick` (the default original display),
+  `Minimal Beat` (the single outlined pulsing ring), `Concentric Beat + Tick`
+  (the concentric display with a beat at each 12-o'clock tick crossing), and
+  `Minimal Beat + Tick` (the pulsing ring with cadence-accurate rotating ticks).
 - Slightly expanded live timer leading and fixed line-height/letter-spacing.
 
 Bottom navigation is only rendered with the live workout screen. It is not

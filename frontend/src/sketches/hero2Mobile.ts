@@ -2,15 +2,14 @@ import type p5 from "p5";
 
 export const heroMobileSketchConfig = {
   colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
-  frameRate: 20,
-  referenceFrameRate: 7,
-  radius: 38,
-  minimumCircleCount: 14,
+  frameRate: 30,
+  referenceFrameRate: 10,
+  radius: 10,
+  minimumCircleCount: 18,
   initialAngle: 180,
-  initialVelocity: 0.075,
-  velocityDivisor: 420,
-  backgroundTrail: 74,
-  strokeWeight: 14,
+  initialVelocity: 0.18,
+  velocityDivisor: 200,
+  backgroundTrail: 30,
   fill: "#000000",
 } as const;
 
@@ -71,16 +70,16 @@ export function drawHeroMobileSketch(
     const elapsedScale = p.deltaTime / (1000 / config.referenceFrameRate);
     p.background(0, config.backgroundTrail);
     p.translate(p.width / 2, p.height / 2);
-    p.strokeWeight(config.strokeWeight);
-    p.fill(config.fill);
+    p.noStroke();
 
     for (let index = 0; index < angles.length; index += 1) {
+      const wrappedTangent = Math.atan(Math.tan(angles[index])) / (Math.PI / 2);
       const x = p.map(
-        Math.sin(angles[index]),
+        wrappedTangent,
         -1,
         1,
-        -p.width * 0.44,
-        p.width * 0.44,
+        -p.width / 2,
+        p.width / 2,
       );
       const y = p.map(
         index,
@@ -89,7 +88,7 @@ export function drawHeroMobileSketch(
         -p.height * 0.42,
         p.height * 0.42,
       );
-      p.stroke(config.colors[index % config.colors.length]);
+      p.fill(config.colors[index % config.colors.length]);
       p.circle(x, y, config.radius);
       if (animationEnabled) angles[index] += anglesV[index] * elapsedScale;
     }

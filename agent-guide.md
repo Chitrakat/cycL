@@ -166,8 +166,9 @@ The live hero implementation is in
 
 Portrait and narrow mobile viewports use
 `frontend/src/sketches/hero2Mobile.ts`. It preserves the same visual family
-but renders more circles on a smoother sine path so they remain visible without
-the desktop sketch's sharper tangent movement.
+but renders more filled circles on a wrapped tangent path so trails remain
+visible through the center without the desktop sketch's sharper off-canvas
+jumps.
 
 The current sketch is based on the original chaotic p5 design: a field of
 circles moves according to sine/tangent motion and changing angle values. It

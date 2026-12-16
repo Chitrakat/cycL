@@ -3,7 +3,7 @@ import type p5 from "p5";
 export const heroMobileSketchConfig = {
   colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
   frameRate: 20,
-  referenceFrameRate: 11,
+  referenceFrameRate: 7,
   radius: 38,
   minimumCircleCount: 14,
   initialAngle: 180,

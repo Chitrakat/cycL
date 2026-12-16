@@ -66,7 +66,7 @@ export function HomeScreen({
 
       <main className="relative z-20 flex min-h-[100dvh] items-center justify-center px-5 pb-2 pt-20 text-center">
         <div className="max-w-4xl">
-          <h1 className="text-balance font-sans text-[clamp(2rem,6vw,4.5rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+          <h1 className="text-balance font-sans text-[clamp(2rem,6vw,4.5rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
             {HOME_COPY.headline}
           </h1>
           <p className="mx-auto mt-5 max-w-[34ch] text-balance font-body text-[clamp(0.95rem,1.6vw,1.25rem)] font-normal leading-relaxed text-white/65 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">

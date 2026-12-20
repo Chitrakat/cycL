@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { intensityMidpoint, profileZoneForSegment } from "../lib/workoutProfile";
+import { themeByZoneColor, zoneColorFromProfileZone } from "../lib/zone";
 import type { WorkoutSegment } from "../types";
 import { Num } from "./Num";
 
@@ -63,7 +64,7 @@ export function WorkoutProfile({ phases, currentIndex, equalWidths = false }: Wo
                 className={`workout-profile__bar ${isActive || isCurrent ? "opacity-100" : "opacity-70"} group-hover:opacity-100`}
                 style={{
                   height: `${height}%`,
-                  backgroundColor: profileBarColor(zone),
+                  backgroundColor: themeByZoneColor(zoneColorFromProfileZone(zone)).core,
                   boxShadow: isCurrent ? "inset 0 0 0 2px #fff" : undefined,
                 }}
               />
@@ -113,12 +114,4 @@ function formatCadence(phase: WorkoutSegment) {
   if (min === null || max === null) return "cadence unavailable";
   const target = Math.round((min + max) / 2);
   return <><Num>{target}</Num> rpm</>;
-}
-
-function profileBarColor(zone: number) {
-  if (zone <= 1) return "#2eaa32";
-  if (zone <= 2) return "#62b30f";
-  if (zone <= 3) return "#8da34f";
-  if (zone <= 4) return "#ff9727";
-  return "#CF00B4";
 }

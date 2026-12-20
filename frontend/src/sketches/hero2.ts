@@ -3,7 +3,7 @@ import type p5 from "p5";
 export const heroSketchConfig = {
   colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
   frameRate: 30,
-  referenceFrameRate: 2, // changing it from 2 to 200 is cool 
+  referenceFrameRate: 2, // changing it from 2 to 200 is cool
   radius: 30, // 10 makes things dizzier
   initialAngle: 180,
   initialVelocity: 1, // chaning to 1000 – there is motion but clarity

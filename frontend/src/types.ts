@@ -1,6 +1,6 @@
 export type Difficulty = "easy" | "medium" | "hard";
 
-export type ZoneColor = "green" | "orange" | "red";
+export type ZoneColor = "deepGreen" | "green" | "olive" | "orange" | "purple";
 
 export interface WorkoutPickerState {
   durationMinutes: number;

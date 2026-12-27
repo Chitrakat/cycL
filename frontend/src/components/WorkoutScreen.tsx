@@ -171,6 +171,15 @@ export function WorkoutScreen({
   const cadence = stats.cadenceMin === null || stats.cadenceMax === null
     ? null
     : Math.round((stats.cadenceMin + stats.cadenceMax) / 2);
+  const nextCadence =
+    stats.nextPhase?.cadenceRpmMin !== null &&
+    stats.nextPhase?.cadenceRpmMin !== undefined &&
+    stats.nextPhase?.cadenceRpmMax !== null &&
+    stats.nextPhase?.cadenceRpmMax !== undefined
+      ? Math.round(
+          (stats.nextPhase.cadenceRpmMin + stats.nextPhase.cadenceRpmMax) / 2,
+        )
+      : null;
   const Circle = circleStyle.component;
 
   return (
@@ -256,13 +265,15 @@ export function WorkoutScreen({
           <div className="live-next">
             {stats.nextPhase ? (
               <>
-                <span>{LIVE_WORKOUT_COPY.next}</span>
+                <span>{LIVE_WORKOUT_COPY.next}:</span>
                 <span
                   className="live-next__dot"
                   style={{ backgroundColor: nextTheme.core }}
                   aria-hidden="true"
                 />
                 <Num>{nextZone}</Num>
+                <span aria-hidden="true">·</span>
+                <Num>{nextCadence ?? "—"}</Num> RPM
                 <span aria-hidden="true">·</span>
                 <Num>{toClock(stats.nextPhase.durationSeconds)}</Num>
               </>

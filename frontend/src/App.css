@@ -663,6 +663,10 @@
     max-width: 100%;
   }
 
+  .live-workout__visual {
+    padding-top: clamp(42px, 6dvh, 54px);
+  }
+
   .live-circle,
   .live-circle--empty {
     width: min(72vw, 36dvh, 320px);

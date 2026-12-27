@@ -19,6 +19,9 @@ import { themeByZoneColor, zoneColorFromLevel } from "../lib/zone";
 import type { WorkoutSegment, WorkoutSession } from "../types";
 import { Num } from "./Num";
 
+const TIMELINE_VISIBLE_CIRCLES = 7;
+const TIMELINE_DOT_SIZE_PX = 16;
+
 interface WorkoutScreenProps {
   session: WorkoutSession | null;
   elapsedSeconds: number;
@@ -250,6 +253,23 @@ export function WorkoutScreen({
 
       <div className="live-workout__layout">
         <section className="live-workout__visual" aria-label="Current zone">
+          <div className="live-next">
+            {stats.nextPhase ? (
+              <>
+                <span>{LIVE_WORKOUT_COPY.next}</span>
+                <span
+                  className="live-next__dot"
+                  style={{ backgroundColor: nextTheme.core }}
+                  aria-hidden="true"
+                />
+                <Num>{nextZone}</Num>
+                <span aria-hidden="true">·</span>
+                <Num>{toClock(stats.nextPhase.durationSeconds)}</Num>
+              </>
+            ) : (
+              <span>{LIVE_WORKOUT_COPY.lastZone}</span>
+            )}
+          </div>
           {stats.zone !== null && cadence !== null ? (
             <Circle
               zone={stats.zone}
@@ -263,24 +283,11 @@ export function WorkoutScreen({
               {stats.phase ? phaseName(stats.phase) : "Target unavailable"}
             </div>
           )}
-          <div className="live-next">
-            {stats.nextPhase ? (
-              <>
-                <span className="live-next__line" aria-hidden="true" />
-                <span>{LIVE_WORKOUT_COPY.next}</span>
-                <span
-                  className="live-next__dot"
-                  style={{ backgroundColor: nextTheme.core }}
-                  aria-hidden="true"
-                />
-                <Num>{nextZone} · {stats.nextPhase.trainingZone ?? phaseName(stats.nextPhase.role)}</Num>
-                <span aria-hidden="true">·</span>
-                <Num>{toClock(stats.nextPhase.durationSeconds)}</Num>
-              </>
-            ) : (
-              <span>{LIVE_WORKOUT_COPY.lastZone}</span>
-            )}
-          </div>
+          {cadence !== null ? (
+            <p className="live-rpm">
+              <Num>{cadence}</Num> RPM
+            </p>
+          ) : null}
         </section>
 
         <section className="live-workout__readout">
@@ -320,6 +327,14 @@ export function WorkoutScreen({
           </div>
 
           <div className="live-workout__controls">
+            <HoldButton
+              durationMs={1200}
+              onHold={onStop}
+              ariaLabel={LIVE_WORKOUT_COPY.stopLabel}
+              icon={<Square aria-hidden="true" />}
+              label={LIVE_WORKOUT_COPY.holdToStop}
+              className="live-control--stop"
+            />
             <button
               type="button"
               onClick={onTogglePause}
@@ -328,7 +343,9 @@ export function WorkoutScreen({
               aria-label={paused ? LIVE_WORKOUT_COPY.resumeLabel : LIVE_WORKOUT_COPY.pauseLabel}
             >
               {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-              <span>{paused ? LIVE_WORKOUT_COPY.resume : LIVE_WORKOUT_COPY.pause}</span>
+              <span className="live-control__label">
+                {paused ? LIVE_WORKOUT_COPY.resume : LIVE_WORKOUT_COPY.pause}
+              </span>
             </button>
             <HoldButton
               durationMs={800}
@@ -337,19 +354,17 @@ export function WorkoutScreen({
               ariaLabel={LIVE_WORKOUT_COPY.skipLabel}
               icon={<SkipForward aria-hidden="true" />}
               label={LIVE_WORKOUT_COPY.holdToSkip}
-            />
-            <HoldButton
-              durationMs={1200}
-              onHold={onStop}
-              ariaLabel={LIVE_WORKOUT_COPY.stopLabel}
-              icon={<Square aria-hidden="true" />}
-              label={LIVE_WORKOUT_COPY.holdToStop}
+              className="live-control--next"
             />
           </div>
         </section>
       </div>
 
-      <PhaseTimeline segments={session.segments} currentIndex={stats.currentIndex} />
+      <PhaseTimeline
+        segments={session.segments}
+        currentIndex={stats.currentIndex}
+        currentProgress={stats.phaseProgress}
+      />
     </div>
   );
 }
@@ -382,31 +397,69 @@ function Target({
 function PhaseTimeline({
   segments,
   currentIndex,
+  currentProgress,
 }: {
   segments: WorkoutSegment[];
   currentIndex: number;
+  currentProgress: number;
 }) {
+  const continuousProgress =
+    segments.length <= 1
+      ? 1
+      : Math.min(1, (currentIndex + currentProgress) / (segments.length - 1));
+  const trackScale = Math.max(1, segments.length / TIMELINE_VISIBLE_CIRCLES);
+  const centerProgress = 0.5 / trackScale;
+  const releaseProgress = 1 - centerProgress;
+  const screenPosition =
+    continuousProgress <= centerProgress
+      ? continuousProgress * trackScale
+      : continuousProgress <= releaseProgress
+        ? 0.5
+        : 0.5 +
+          ((continuousProgress - releaseProgress) /
+            Math.max(1 - releaseProgress, Number.EPSILON)) *
+            0.46;
+  const trackShift = screenPosition / trackScale - continuousProgress;
+  const currentColor =
+    themeByZoneColor(
+      zoneColorFromLevel(segments[currentIndex]?.displayZone ?? 1),
+    ).core;
+
   return (
     <div
       className="live-timeline"
       role="img"
       aria-label={`Phase ${currentIndex + 1} of ${segments.length}`}
     >
-      {segments.map((segment, index) => {
-        const color = themeByZoneColor(zoneColorFromLevel(segment.displayZone ?? 1)).core;
-        return (
-          <span
-            key={`${segment.blockId ?? segment.role}-${index}`}
-            className={`live-timeline__dot${index === currentIndex ? " live-timeline__dot--current" : ""}`}
-            style={{
-              backgroundColor: color,
-              opacity: index < currentIndex ? 0.35 : 1,
-              "--dot-size": `${Math.max(4, Math.min(11, 500 / segments.length))}px`,
-            } as CSSProperties}
-            aria-hidden="true"
-          />
-        );
-      })}
+      <div
+        className="live-timeline__track"
+        style={{
+          "--timeline-shift": `${trackShift * 100}%`,
+          "--timeline-progress": `${continuousProgress * 100}%`,
+          width: `${trackScale * 100}%`,
+        } as CSSProperties}
+      >
+        {segments.map((segment, index) => {
+          const color = themeByZoneColor(zoneColorFromLevel(segment.displayZone ?? 1)).core;
+          return (
+            <span
+              key={`${segment.blockId ?? segment.role}-${index}`}
+              className="live-timeline__dot"
+              style={{
+                backgroundColor: color,
+                opacity: index <= currentIndex ? 0.34 : 0.22,
+                "--dot-size": `${TIMELINE_DOT_SIZE_PX}px`,
+              } as CSSProperties}
+              aria-hidden="true"
+            />
+          );
+        })}
+        <span
+          className="live-timeline__current"
+          style={{ backgroundColor: currentColor }}
+          aria-hidden="true"
+        />
+      </div>
     </div>
   );
 }
@@ -418,6 +471,7 @@ function HoldButton({
   ariaLabel,
   icon,
   label,
+  className = "",
 }: {
   durationMs: number;
   onHold: () => void;
@@ -425,6 +479,7 @@ function HoldButton({
   ariaLabel: string;
   icon: ReactNode;
   label: string;
+  className?: string;
 }) {
   const [progress, setProgress] = useState(0);
   const animationRef = useRef<number | null>(null);
@@ -488,7 +543,7 @@ function HoldButton({
     <button
       type="button"
       disabled={disabled}
-      className="live-control live-control--hold"
+      className={`live-control live-control--hold ${className}`.trim()}
       aria-label={ariaLabel}
       onPointerDown={onPointerDown}
       onPointerUp={cancel}
@@ -511,7 +566,7 @@ function HoldButton({
       />
       <span className="live-control__content">
         {icon}
-        <span>{label}</span>
+        <span className="live-control__label">{label}</span>
       </span>
     </button>
   );

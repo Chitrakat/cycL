@@ -9,9 +9,9 @@ const config: Config = {
         "cy-surface": "#191919",
         "cy-text": "#f5f5f5",
         "cy-muted": "#a9a9a9",
-        "cy-green": "#62b30f",
-        "cy-orange": "#ff9727",
-        "cy-red": "#ff3b43",
+        "cy-green": "#5eaa12",
+        "cy-orange": "#ff8d28",
+        "cy-red": "#ff383c",
       },
       fontFamily: {
         sans: ["Montserrat", "sans-serif"],
@@ -19,9 +19,9 @@ const config: Config = {
         mono: ['"IBM Plex Mono"', "monospace"],
       },
       boxShadow: {
-        neonGreen: "0 0 0 2px rgba(98,179,15,0.35), 0 0 24px rgba(98,179,15,0.45)",
-        neonOrange: "0 0 0 2px rgba(255,151,39,0.35), 0 0 24px rgba(255,151,39,0.45)",
-        neonRed: "0 0 0 2px rgba(255,59,67,0.35), 0 0 24px rgba(255,59,67,0.45)",
+        neonGreen: "0 0 0 2px rgba(94,170,18,0.35), 0 0 24px rgba(94,170,18,0.45)",
+        neonOrange: "0 0 0 2px rgba(255,141,40,0.35), 0 0 24px rgba(255,141,40,0.45)",
+        neonRed: "0 0 0 2px rgba(255,56,60,0.35), 0 0 24px rgba(255,56,60,0.45)",
       },
       keyframes: {
         pulseSlow: {

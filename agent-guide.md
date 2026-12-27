@@ -299,6 +299,11 @@ Recent live-screen changes include:
   `Minimal Beat` (the single outlined pulsing ring), `Concentric Beat + Tick`
   (the concentric display with a beat at each 12-o'clock tick crossing), and
   `Minimal Beat + Tick` (the pulsing ring with cadence-accurate rotating ticks).
+- Mobile live workout uses an icon-only Pause/Skip/Stop row, retains the phase
+  and total timers, and uses a sliding phase timeline that keeps the active
+  marker centered before moving it toward the right near completion.
+- Workout zones use only four exact colors: 1–3 `#5EAA12`, 4–5 `#FF8D28`,
+  6–8 `#FF383C`, and 9–10 `#CF00B4`.
 - Slightly expanded live timer leading and fixed line-height/letter-spacing.
 
 Bottom navigation is only rendered with the live workout screen. It is not

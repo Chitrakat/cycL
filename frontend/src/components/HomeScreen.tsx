@@ -15,7 +15,7 @@ export function HomeScreen({
   onOpenAbout,
 }: HomeScreenProps) {
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden bg-black">
+    <div className="relative h-[100dvh] min-h-0 overflow-hidden overscroll-none bg-black">
       <HeroCanvas />
       <div
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[28dvh] bg-[linear-gradient(to_bottom,rgba(0,0,0,1)_0%,rgba(0,0,0,0.8)_50%,rgba(0,0,0,0)_100%)]"

@@ -1,15 +1,16 @@
 import type p5 from "p5";
 
 export const heroSketchConfig = {
-  colors: ["#61b30fe3", "#ff9727e3", "#ff3b43e3", "#CF00B4e3"],
+  colors: ["#5eaa12", "#ff8d28", "#ff383c", "#cf00b4"],
   frameRate: 30,
   referenceFrameRate: 2, // changing it from 2 to 200 is cool
-  radius: 30, // 10 makes things dizzier
+  radius: 40, // 10 makes things dizzier
+  minimumCircleCount: 18,
   initialAngle: 180,
-  initialVelocity: 1, // chaning to 1000 – there is motion but clarity
+  initialVelocity: 0.8, // chaning to 1000 – there is motion but clarity
   velocityDivisor: 200, //200
-  backgroundTrail: 30,
-  // strokeWeight: 17,
+  backgroundTrail: 60,
+  strokeWeight: 0,
   fill: "#000000",
 } as const;
 
@@ -24,7 +25,10 @@ export function drawHeroSketch(
   let anglesV: number[] = [];
 
   const createPattern = () => {
-    const total = Math.max(2, Math.floor(p.width / (config.radius * 2)));
+    const total = Math.max(
+      config.minimumCircleCount,
+      Math.floor(p.width / (config.radius * 2)),
+    );
 
     angles = [];
     anglesV = [];
@@ -68,7 +72,7 @@ export function drawHeroSketch(
     const elapsedScale = p.deltaTime / (1000 / config.referenceFrameRate);
     p.background(0, config.backgroundTrail);
     p.translate(p.width / 2, p.height / 2);
-    // p.strokeWeight(config.strokeWeight);
+    p.strokeWeight(config.strokeWeight);
     // p.fill(config.fill);
     for (let index = 0; index < angles.length; index += 1) {
       const x = p.map(

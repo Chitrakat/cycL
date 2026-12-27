@@ -8,11 +8,11 @@
   font-family: "Montserrat", sans-serif;
   color: #f2f2f2;
   background: #000;
-  --zone-1: #60756d;
-  --zone-2: #7d846d;
-  --zone-3: #9b765f;
-  --zone-4: #ae6848;
-  --zone-5: #8f4e42;
+  --zone-1: #5eaa12;
+  --zone-2: #5eaa12;
+  --zone-3: #ff8d28;
+  --zone-4: #ff383c;
+  --zone-5: #cf00b4;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -45,13 +45,13 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid #ff9727;
+  outline: 2px solid #ff8d28;
   outline-offset: 3px;
 }
 
 ::selection {
   color: #000;
-  background: #ff9727;
+  background: #ff8d28;
 }
 
 .num {

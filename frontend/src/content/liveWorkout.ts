@@ -5,7 +5,7 @@ export const LIVE_WORKOUT_COPY = {
   display: "Display",
   circleStyle: "Circle style",
   timeInPhase: "Time in phase",
-  totalTimeRemaining: "Total time remaining",
+  totalTimeRemaining: "Total Time Remaining",
   next: "Next",
   lastZone: "Last zone",
   ftp: "% FTP",

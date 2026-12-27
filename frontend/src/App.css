@@ -2,6 +2,7 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -113,7 +114,7 @@
 
 .live-workout__style-indicator {
   width: 18px;
-  color: #62b30f;
+  color: #5eaa12;
   font-family: sans-serif;
   text-align: center;
 }
@@ -127,16 +128,16 @@
   width: min(680px, calc(100% - 48px));
   transform: translateX(-50%);
   padding: 12px 16px;
-  border: 1px solid rgba(255, 59, 67, 0.32);
+  border: 1px solid rgba(255, 56, 60, 0.32);
   border-radius: 12px;
   color: #ffdadd;
-  background: rgba(255, 59, 67, 0.1);
+  background: rgba(255, 56, 60, 0.1);
   text-align: center;
 }
 
 .live-workout__complete {
-  border-color: rgba(255, 151, 39, 0.3);
-  background: rgba(255, 151, 39, 0.1);
+  border-color: rgba(255, 141, 40, 0.3);
+  background: rgba(255, 141, 40, 0.1);
 }
 
 .live-workout__layout {
@@ -287,24 +288,14 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: clamp(8px, 1.5vh, 18px);
-  padding: 12px 18px 8px;
-  border-radius: 0 0 14px 14px;
+  margin-bottom: clamp(8px, 1.5vh, 18px);
+  padding: 8px 12px;
   color: #a9a9a9;
   font-size: clamp(14px, 1.45vw, 20px);
   font-weight: 500;
   letter-spacing: 0.015em;
-  background: rgba(28, 28, 28, 0.9);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
-}
-
-.live-next__line {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  border-radius: 14px 14px 0 0;
-  background: #62b30f;
-  box-shadow: 0 5px 22px rgba(98, 179, 15, 0.42);
+  background: transparent;
+  box-shadow: none;
 }
 
 .live-next__dot {
@@ -313,6 +304,15 @@
   flex: 0 0 auto;
   border-radius: 50%;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+.live-rpm {
+  margin: 14px 0 0;
+  color: #a9a9a9;
+  font-family: "Montserrat", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
 }
 
 .live-workout__readout {
@@ -441,10 +441,10 @@
 }
 
 .live-control--resume {
-  border-color: #ff9727;
+  border-color: #ff8d28;
   color: #080808;
-  background: #ff9727;
-  box-shadow: 0 12px 28px rgba(255, 151, 39, 0.18);
+  background: #ff8d28;
+  box-shadow: 0 12px 28px rgba(255, 141, 40, 0.18);
 }
 
 .live-control--hold:hover:not(:disabled) {
@@ -459,8 +459,16 @@
 .live-control__hold-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: #ff3b43;
+  background: #ff383c;
   transition: width 120ms ease-out;
+}
+
+.live-control--next .live-control__hold-fill {
+  background: #5eaa12;
+}
+
+.live-control--stop .live-control__hold-fill {
+  background: #ff383c;
 }
 
 .live-control__content {
@@ -472,13 +480,25 @@
 }
 
 .live-timeline {
-  display: flex;
+  position: relative;
   width: 100%;
   min-width: 0;
+  height: 52px;
+  overflow: hidden;
+  padding-top: clamp(18px, 2.5vh, 30px);
+}
+
+.live-timeline__track {
+  --timeline-shift: 0%;
+  --timeline-progress: 0%;
+  position: relative;
+  display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 2px;
-  padding-top: clamp(18px, 2.5vh, 30px);
+  transform: translateX(var(--timeline-shift));
+  transition: transform 400ms linear;
 }
 
 .live-timeline__dot {
@@ -489,10 +509,17 @@
   border-radius: 50%;
 }
 
-.live-timeline__dot--current {
-  outline: 1px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 3px;
-  transform: scale(1.6);
+.live-timeline__current {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: var(--timeline-progress);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.9);
+  transform: translate(-50%, -50%) scale(1.25);
+  transition: left 400ms linear;
 }
 
 .workout-profile {
@@ -611,16 +638,18 @@
 @media (orientation: portrait), (max-width: 799px) {
   .live-workout {
     --live-gutter: clamp(20px, 3.2vw, 48px);
-    height: auto;
+    height: 100dvh;
+    min-height: 100dvh;
     max-width: 100vw;
     overflow-x: hidden;
-    overflow-y: auto;
-    padding-top: calc(68px + env(safe-area-inset-top));
+    overflow-y: hidden;
+    padding-top: calc(60px + env(safe-area-inset-top));
   }
 
   .live-workout__layout {
     grid-template-columns: 1fr;
-    gap: 28px;
+    align-content: center;
+    gap: 10px;
     width: 100%;
     max-width: 100%;
     padding-top: 0;
@@ -636,18 +665,22 @@
 
   .live-circle,
   .live-circle--empty {
-    width: min(62vw, 36dvh, 300px);
+    width: min(72vw, 36dvh, 320px);
     max-width: calc(100% - 24px);
   }
 
   .live-workout__readout {
     align-items: stretch;
-    gap: 18px;
+    gap: 10px;
+  }
+
+  .live-timer {
+    text-align: center;
   }
 
   .live-workout__header,
-  .live-timer {
-    text-align: center;
+  .live-workout__stats {
+    display: none;
   }
 
   .live-timers {
@@ -655,67 +688,78 @@
   }
 
   .live-timer__value {
-    font-size: clamp(62px, 20vw, 98px);
+    font-size: clamp(58px, 18vw, 88px);
   }
 
   .live-timer--total .live-timer__value {
-    font-size: clamp(32px, 10vw, 50px);
-  }
-
-  .live-workout__stats {
-    grid-template-columns: 1fr;
-    gap: 7px;
-  }
-
-  .live-stat {
-    display: flex;
-    min-height: 58px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 16px;
-  }
-
-  .live-stat__value {
-    margin-top: 0;
-    font-size: clamp(24px, 7vw, 34px);
-    text-align: right;
+    font-size: clamp(22px, 7vw, 36px);
   }
 
   .live-workout__controls {
-    grid-template-columns: 1fr 1fr;
+    width: min(100%, 270px);
+    grid-template-columns: repeat(3, 62px);
+    justify-content: space-between;
+    gap: 0;
+    margin-inline: auto;
   }
 
   .live-control--pause {
-    grid-column: 1 / -1;
+    grid-column: auto;
+  }
+
+  .live-control__label {
+    display: none;
+  }
+
+  .live-control {
+    width: 62px;
+    height: 62px;
+    min-height: 62px;
+    padding: 0;
+    border-radius: 50%;
+    justify-self: center;
   }
 
   .live-next {
-    width: min(100%, 360px);
-    margin-top: clamp(12px, 2.2vh, 24px);
-    font-size: 13px;
+    position: absolute;
+    top: calc(64px + env(safe-area-inset-top));
+    left: 50%;
+    width: auto;
+    min-height: 28px;
+    margin: 0;
+    padding: 8px 12px 6px;
+    font-size: 12px;
+    transform: translateX(-50%);
+  }
+
+  .live-rpm {
+    margin-top: 12px;
+    font-size: 12px;
   }
 
   .live-timeline {
     max-width: 100%;
     overflow-x: hidden;
-    padding-top: 24px;
+    height: 52px;
+    padding-top: 22px;
   }
 }
 
 @media (max-width: 420px) {
   .live-workout__controls {
+    width: min(100%, 260px);
     gap: 7px;
   }
 
   .live-control {
-    min-height: 54px;
-    padding-inline: 12px;
-    font-size: 13px;
+    width: 58px;
+    height: 58px;
+    min-height: 58px;
+    padding: 0;
   }
 
   .live-control--pause {
-    min-height: 62px;
+    min-height: 58px;
   }
 }
 

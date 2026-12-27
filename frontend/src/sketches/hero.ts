@@ -1,7 +1,7 @@
 import type p5 from "p5";
 
 export const heroSketchConfig = {
-  colors: ["#61b30fbf", "#ff9727bf", "#ff3b43bf"],
+  colors: ["#5eaa12bf", "#ff8d28bf", "#ff383cbf"],
   seed: 2001,
   frameRate: 30,
   radius: 150,

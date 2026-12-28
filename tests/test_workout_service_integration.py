@@ -4,6 +4,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -78,6 +79,10 @@ def test_service_persists_valid_versioned_workout_once():
     assert result["workout_metadata"]["difficulty"] == "hard"
     assert result["workout_metadata"]["validation"]["ok"]
     assert sum(segment["duration_seconds"] for segment in result["segments"]) == 1800
+    assert all(segment["duration_seconds"] > 0 for segment in result["segments"])
+    assert all(
+        segment["duration_seconds"] % 5 == 0 for segment in result["segments"]
+    )
     assert session.query(GeneratedWorkout).count() == 1
 
     event = WorkoutService(session).record_workout_event(
@@ -161,5 +166,104 @@ def test_service_rejects_stale_template_versions():
         assert "No matching template" in str(error)
     else:
         raise AssertionError("stale template version was selected")
+
+    assert session.query(GeneratedWorkout).count() == 0
+
+
+@pytest.mark.parametrize(
+    ("field", "duration"),
+    [
+        ("work_duration_seconds", 0),
+        ("rest_duration_seconds", -5),
+    ],
+)
+def test_service_rejects_non_positive_template_segments_without_persistence(
+    field, duration
+):
+    session = _db()
+    template = _template(session)
+    scaling = dict(template.scaling_factors)
+    scaling[field] = duration
+    template.scaling_factors = scaling
+    session.commit()
+
+    with pytest.raises(ValueError, match="non-positive duration"):
+        WorkoutService(session).generate_workout(
+            duration_minutes=30,
+            template_id=template.id,
+        )
+
+    assert session.query(GeneratedWorkout).count() == 0
+
+
+def test_service_rejects_template_zero_second_recovery_without_persistence():
+    session = _db()
+    template = _template(session)
+    scaling = dict(template.scaling_factors)
+    scaling["blocks"] = [
+        {"role": "warmup", "duration_seconds": 300},
+        {
+            "role": "main_set",
+            "work_duration_seconds": 60,
+            "recovery_duration_seconds": 0,
+        },
+        {"role": "cooldown", "duration_seconds": 300},
+    ]
+    template.scaling_factors = scaling
+    session.commit()
+
+    with pytest.raises(ValueError, match="recovery_duration_seconds.*non-positive"):
+        WorkoutService(session).generate_workout(
+            duration_minutes=30,
+            template_id=template.id,
+        )
+
+    assert session.query(GeneratedWorkout).count() == 0
+
+
+@pytest.mark.parametrize("duration", [0, -5])
+def test_service_rejects_non_positive_generated_segments_without_persistence(
+    monkeypatch, duration
+):
+    session = _db()
+    template = _template(session)
+    service = WorkoutService(session)
+    generate_valid = service.generator.generate_from_template
+
+    def generate_invalid(**kwargs):
+        generated = generate_valid(**kwargs)
+        generated["intervals"][0]["duration_seconds"] = duration
+        return generated
+
+    monkeypatch.setattr(
+        service.generator, "generate_from_template", generate_invalid
+    )
+
+    with pytest.raises(ValueError, match="Non-positive duration"):
+        service.generate_workout(
+            duration_minutes=30,
+            template_id=template.id,
+        )
+
+    assert session.query(GeneratedWorkout).count() == 0
+
+
+def test_service_rejects_hard_hiit_template_without_warmup():
+    session = _db()
+    template = _template(session)
+    scaling = dict(template.scaling_factors)
+    scaling["blocks"] = [
+        {"role": "main_set", "duration_seconds": 1200},
+        {"role": "cooldown", "duration_seconds": 300},
+    ]
+    template.scaling_factors = scaling
+    session.commit()
+
+    with pytest.raises(ValueError, match="missing warmup"):
+        WorkoutService(session).generate_workout(
+            duration_minutes=30,
+            template_id=template.id,
+            scaling_type="hard",
+        )
 
     assert session.query(GeneratedWorkout).count() == 0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -170,15 +171,39 @@ class WorkoutService:
 
             # Extract segments (intervals with metadata)
             segments = generated_data.get("intervals", [])
-            invalid_segments = [
-                index
-                for index, segment in enumerate(segments, start=1)
-                if int(segment.get("duration_seconds", 0) or 0) <= 0
-            ]
+            segment_durations: list[int] = []
+            invalid_segments: list[int] = []
+            for index, segment in enumerate(segments, start=1):
+                duration = segment.get("duration_seconds")
+                if (
+                    isinstance(duration, bool)
+                    or not isinstance(duration, (int, float))
+                    or not math.isfinite(float(duration))
+                    or not float(duration).is_integer()
+                    or int(duration) <= 0
+                ):
+                    invalid_segments.append(index)
+                    continue
+                segment_durations.append(int(duration))
             if invalid_segments:
                 reason = f"Non-positive duration in segments: {invalid_segments}"
                 logger.error(reason)
                 raise ValueError(reason)
+            unrounded_segments = [
+                index
+                for index, segment in enumerate(segments, start=1)
+                if index not in invalid_segments
+                and int(segment["duration_seconds"]) % 5 != 0
+            ]
+            if unrounded_segments:
+                reason = f"Unrounded duration in segments: {unrounded_segments}"
+                logger.error(reason)
+                raise ValueError(reason)
+            generated_seconds = sum(segment_durations)
+            if generated_seconds != resolved_duration * 60:
+                raise ValueError(
+                    "Generated segment durations do not match the requested duration"
+                )
 
             # Save to database
             db_workout = GeneratedWorkout(

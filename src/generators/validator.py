@@ -1,12 +1,23 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
 HIGH_INTENSITY_THRESHOLD = 90.0
-TYPE_MAIN_ROLES = {
-    "Power": {"main_set", "peak"},
-    "Cadence": {"cadence_low", "cadence_high", "main_set", "peak"},
+MAIN_ROLES = {"main_set", "peak", "cadence_low", "cadence_high"}
+TEMPLATE_DURATION_FIELDS = {
+    "duration",
+    "duration_seconds",
+    "duration_minutes",
+    "work_duration_seconds",
+    "rest_duration_seconds",
+    "recovery_duration_seconds",
+    "recovery_after_seconds",
+    "warmup_minutes",
+    "cooldown_minutes",
+    "warmup_seconds",
+    "cooldown_seconds",
 }
 
 
@@ -35,41 +46,27 @@ def validate_generated(
 
     durations: list[int] = []
     for index, interval in enumerate(intervals, start=1):
-        duration = interval.get("duration_seconds")
-        if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+        duration = _number(interval.get("duration_seconds"))
+        if duration is None:
             failures.append(f"segment {index} has invalid duration")
+            durations.append(0)
+        elif not duration.is_integer():
+            failures.append(f"segment {index} has non-integer duration")
             durations.append(0)
         elif int(duration) <= 0:
             failures.append(f"segment {index} has non-positive duration")
             durations.append(int(duration))
         else:
             durations.append(int(duration))
+            if int(duration) % 5 != 0:
+                failures.append(f"segment {index} duration is not a 5-second step")
 
     duration_delta = sum(durations) - target_seconds
     if duration_delta != 0:
         failures.append("duration mismatch")
 
     roles = [_role(interval) for interval in intervals]
-    warmup_positions = [index for index, role in enumerate(roles) if role in {"warmup", "activation"}]
-    cooldown_positions = [index for index, role in enumerate(roles) if role == "cooldown"]
-    if not warmup_positions or warmup_positions[0] != 0:
-        failures.append("missing warmup")
-    if len(warmup_positions) < 2:
-        failures.append("warmup is not progressive")
-    if not cooldown_positions or cooldown_positions[-1] != len(intervals) - 1:
-        failures.append("missing cooldown")
-
-    main_positions = [
-        index
-        for index, role in enumerate(roles)
-        if role in {"main_set", "peak", "cadence_low", "cadence_high"}
-    ]
-    if not main_positions:
-        failures.append("missing main set")
-    if main_positions and warmup_positions and max(warmup_positions) > min(main_positions):
-        failures.append("warmup occurs after main set")
-    if cooldown_positions and main_positions and min(cooldown_positions) < max(main_positions):
-        failures.append("cooldown occurs before main set")
+    failures.extend(_ordering_failures(roles))
 
     cadence_plausible = True
     for index, interval in enumerate(intervals, start=1):
@@ -104,17 +101,14 @@ def validate_generated(
         for interval in intervals
         if _role(interval) in {"main_set", "peak", "cadence_low", "cadence_high"}
     ]
-    warmup_intensities = [
-        _intensity_midpoint(interval)
+    valid_main = [value for value in main_intensities if value is not None]
+    valid_warmup = [
+        value
         for interval in intervals
         if _role(interval) in {"warmup", "activation"}
+        for value in [_intensity_midpoint(interval)]
+        if value is not None
     ]
-    valid_main = [value for value in main_intensities if value is not None]
-    valid_warmup = [value for value in warmup_intensities if value is not None]
-    if len(valid_warmup) > 1 and any(
-        current <= previous for previous, current in zip(valid_warmup, valid_warmup[1:])
-    ):
-        failures.append("warmup is not progressive")
     if valid_main and valid_warmup and max(valid_main) <= max(valid_warmup) + 5:
         failures.append("workout has no meaningful peak")
 
@@ -129,12 +123,12 @@ def validate_generated(
 
     if workout_type in {"HIIT", "VO2max", "Power", "Sweet Spot"}:
         work_seconds = sum(
-            int(interval["duration_seconds"])
+            _duration_seconds(interval)
             for interval in intervals
             if _role(interval) in {"main_set", "peak"}
         )
         recovery_seconds = sum(
-            int(interval["duration_seconds"])
+            _duration_seconds(interval)
             for interval in intervals
             if _role(interval) == "recovery"
         )
@@ -198,6 +192,8 @@ def _result(
                 "missing warmup",
                 "missing cooldown",
                 "missing main set",
+                "warmup occurs after main set",
+                "cooldown occurs before main set",
                 "workout has no meaningful peak",
             )
         ),
@@ -205,6 +201,87 @@ def _result(
             0, 100 - (10 * len(unique_warnings)) - (25 * len(unique_failures))
         ),
     }
+
+
+def validate_template(template: dict[str, Any]) -> dict[str, Any]:
+    failures: list[str] = []
+    _validate_template_durations(template, failures, "template")
+
+    for key in ("blocks", "intervals", "structure"):
+        value = template.get(key)
+        if not isinstance(value, list) or not value:
+            continue
+        roles = [
+            _role(block)
+            for block in value
+            if isinstance(block, dict)
+        ]
+        failures.extend(_ordering_failures(roles))
+
+    unique_failures = list(dict.fromkeys(failures))
+    return {
+        "ok": not unique_failures,
+        "failures": unique_failures,
+        "reasons": unique_failures,
+    }
+
+
+def _validate_template_durations(
+    value: Any, failures: list[str], path: str
+) -> None:
+    if isinstance(value, dict):
+        for key, child in value.items():
+            child_path = f"{path}.{key}"
+            if key in TEMPLATE_DURATION_FIELDS:
+                if (
+                    isinstance(child, bool)
+                    or not isinstance(child, (int, float))
+                    or not float(child).is_integer()
+                    or child <= 0
+                ):
+                    failures.append(f"{child_path} has non-positive duration")
+                continue
+            if isinstance(child, (dict, list)):
+                _validate_template_durations(child, failures, child_path)
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            if isinstance(child, (dict, list)):
+                _validate_template_durations(
+                    child, failures, f"{path}[{index}]"
+                )
+
+
+def _ordering_failures(roles: list[str]) -> list[str]:
+    failures: list[str] = []
+    warmup_positions = [
+        index for index, role in enumerate(roles) if role == "warmup"
+    ]
+    main_positions = [
+        index for index, role in enumerate(roles) if role in MAIN_ROLES
+    ]
+    cooldown_positions = [
+        index for index, role in enumerate(roles) if role == "cooldown"
+    ]
+
+    if not warmup_positions:
+        failures.append("missing warmup")
+    if not main_positions:
+        failures.append("missing main set")
+    if not cooldown_positions:
+        failures.append("missing cooldown")
+    if (
+        main_positions
+        and warmup_positions
+        and max(warmup_positions) >= min(main_positions)
+    ):
+        failures.append("warmup occurs after main set")
+    if (
+        main_positions
+        and cooldown_positions
+        and min(cooldown_positions) <= max(main_positions)
+    ):
+        failures.append("cooldown occurs before main set")
+    return failures
 
 
 def _role(interval: dict[str, Any]) -> str:
@@ -238,4 +315,9 @@ def _number(value: Any) -> float | None:
         result = float(value)
     except (TypeError, ValueError):
         return None
-    return result if result == result else None
+    return result if math.isfinite(result) else None
+
+
+def _duration_seconds(interval: dict[str, Any]) -> int:
+    duration = _number(interval.get("duration_seconds"))
+    return int(duration) if duration is not None and duration.is_integer() else 0

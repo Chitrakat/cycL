@@ -6,6 +6,7 @@ from typing import Any
 
 GENERATION_VERSION = "2.0.0"
 SUPPORTED_TYPES = ("HIIT", "Zone 2", "Sweet Spot", "VO2max", "Power", "Cadence")
+ROUNDING_STEP_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,8 @@ def plan_workout(
         duration = int(interval["duration_seconds"])
         if duration <= 0:
             raise ValueError(f"{workout_type} planner produced a non-positive segment")
+        if duration % ROUNDING_STEP_SECONDS != 0:
+            raise ValueError(f"{workout_type} planner produced an unrounded segment")
 
     return {
         "intervals": intervals,
@@ -273,7 +276,7 @@ def _segment(
         "zone": legacy_zone,
         "block_id": block_id,
         "repetition": repetition,
-        "duration_seconds": max(1, int(duration_seconds)),
+        "duration_seconds": int(duration_seconds),
         "rpe": round(rpe, 1),
         "training_zone": training_zone,
         "target_intensity_percent_min": round(minimum_intensity, 1),
@@ -290,7 +293,7 @@ def _segment(
         "intensity_level": round(rpe, 1),
     }
     if recovery_after_seconds is not None:
-        result["recovery_after_seconds"] = max(1, int(recovery_after_seconds))
+        result["recovery_after_seconds"] = int(recovery_after_seconds)
     return result
 
 
@@ -364,24 +367,62 @@ def _allocate_seconds(total: int, weights: tuple[int, ...]) -> list[int]:
 
 
 def _reconcile_exactly(intervals: list[dict[str, Any]], target_seconds: int) -> None:
+    if target_seconds <= 0 or target_seconds % ROUNDING_STEP_SECONDS != 0:
+        raise ValueError("Target duration must be a positive 5-second step")
+
+    for item in intervals:
+        duration = int(item["duration_seconds"])
+        if duration <= 0:
+            raise ValueError("Cannot round a non-positive workout segment")
+        item["duration_seconds"] = max(
+            ROUNDING_STEP_SECONDS,
+            _round_to_five_seconds(duration),
+        )
+
     delta = target_seconds - sum(int(item["duration_seconds"]) for item in intervals)
     if delta == 0:
+        _sync_recovery_durations(intervals)
         return
-    candidates = [
+
+    neutral_candidates = [
         item
         for item in intervals
-        if item.get("role") in {"cooldown", "recovery", "main_set", "peak", "cadence_low", "cadence_high"}
+        if item.get("role") in {"cooldown", "recovery", "warmup"}
     ]
-    candidates.sort(key=lambda item: 0 if item.get("role") == "cooldown" else 1)
-    for item in candidates:
+    priority = {"cooldown": 0, "recovery": 1, "warmup": 2}
+    neutral_candidates.sort(
+        key=lambda item: priority.get(str(item.get("role")), 3)
+    )
+    for item in neutral_candidates:
         current = int(item["duration_seconds"])
         if delta > 0:
             item["duration_seconds"] = current + delta
-            return
-        reduction = min(current - 1, -delta)
+            delta = 0
+            break
+        reduction = min(current - ROUNDING_STEP_SECONDS, -delta)
         item["duration_seconds"] = current - reduction
         delta += reduction
         if delta == 0:
-            return
+            break
     if delta:
-        raise ValueError("Unable to reconcile workout duration without zero-duration segments")
+        raise ValueError(
+            "Unable to reconcile 5-second workout durations with positive neutral segments"
+        )
+    _sync_recovery_durations(intervals)
+
+
+def _round_to_five_seconds(duration: int) -> int:
+    quotient, remainder = divmod(duration, ROUNDING_STEP_SECONDS)
+    return (quotient + (1 if remainder >= 3 else 0)) * ROUNDING_STEP_SECONDS
+
+
+def _sync_recovery_durations(intervals: list[dict[str, Any]]) -> None:
+    for index, item in enumerate(intervals[:-1]):
+        next_item = intervals[index + 1]
+        if (
+            item.get("recovery_after_seconds") is not None
+            and next_item.get("role") == "recovery"
+        ):
+            item["recovery_after_seconds"] = int(
+                next_item["duration_seconds"]
+            )

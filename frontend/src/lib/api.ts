@@ -107,6 +107,15 @@ export async function generateWorkoutFromBackend(
   }
 
   const segments = normalizeSegments(json.segments);
+  const segmentDurationSeconds = segments.reduce(
+    (total, segment) => total + segment.durationSeconds,
+    0,
+  );
+  if (segmentDurationSeconds !== responseDuration * 60) {
+    throw new ApiError(
+      "The generated workout duration does not match the requested duration. Please retry.",
+    );
+  }
   const powerProfile = normalizePowerProfile(json.power_profile);
   const metadata = isRecord(json.workout_metadata) ? json.workout_metadata : {};
 
@@ -153,6 +162,11 @@ export function normalizeSegments(input: unknown): WorkoutSegment[] {
 
     const durationValue = raw.duration_seconds ?? raw.duration;
     const durationSeconds = positiveInteger(durationValue, `${label} duration`);
+    if (durationSeconds % 5 !== 0) {
+      throw new ApiError(
+        `The generated workout has an invalid ${label} duration. Please retry.`,
+      );
+    }
 
     const roleValue = raw.role ?? raw.zone ?? raw.description;
     const role = nonEmptyString(roleValue, `${label} phase`).replace(/\s+/g, "_").toLowerCase();

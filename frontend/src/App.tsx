@@ -145,6 +145,7 @@ function App() {
 
   const handleGenerate = async () => {
     setGenerationError(null);
+    setPreviewSession(null);
     const cacheKey = workoutPickerKey(picker);
     const cached = previewCacheRef.current.get(cacheKey);
     if (cached) {
@@ -163,6 +164,8 @@ function App() {
       setPreviewSession(generated);
       previewCacheRef.current.set(cacheKey, generated);
     } catch (error) {
+      previewCacheRef.current.delete(cacheKey);
+      setPreviewSession(null);
       setGenerationError(errorMessage(error));
     } finally {
       setLoadingGenerate(false);

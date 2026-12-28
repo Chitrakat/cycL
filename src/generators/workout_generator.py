@@ -7,7 +7,7 @@ from uuid import uuid4
 from generators.personalizer import personalize
 from generators.planner import GENERATION_VERSION, SUPPORTED_TYPES, plan_workout
 from generators.template_manager import get_template
-from generators.validator import validate_generated
+from generators.validator import validate_generated, validate_template
 
 
 class WorkoutGenerator:
@@ -58,6 +58,13 @@ class WorkoutGenerator:
             raise ValueError(f"No planner for {workout_type}")
         if fitness_level not in {"beginner", "intermediate", "advanced"}:
             raise ValueError(f"Unsupported fitness level: {fitness_level}")
+
+        template_validation = validate_template(template)
+        if not template_validation["ok"]:
+            reason = ", ".join(template_validation.get("failures", [])[:3])
+            raise ValueError(
+                f"Workout template failed validation: {reason or 'invalid template'}"
+            )
 
         planner_level = _planner_level(fitness_level, difficulty)
         planned = plan_workout(template, duration, workout_type, planner_level)

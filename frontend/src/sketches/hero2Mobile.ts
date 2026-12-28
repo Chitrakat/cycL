@@ -2,14 +2,14 @@ import type p5 from "p5";
 
 export const heroMobileSketchConfig = {
   colors: ["#5eaa12e3", "#ff8d28e3", "#ff383ce3", "#cf00b4e3"],
-  frameRate: 30,
-  referenceFrameRate: 30,
-  radius: 60,
+  frameRate: 20,
+  referenceFrameRate: 10,
+  radius: 50,
   minimumCircleCount: 8,
   initialAngle: 180,
-  initialVelocity: 0.1,
-  velocityDivisor: 200,
-  backgroundTrail: 50,
+  initialVelocity: 0.5,
+  velocityDivisor: 2,
+  backgroundTrail: 90,
   fill: "#000000",
 } as const;
 

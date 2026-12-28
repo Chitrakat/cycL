@@ -7,6 +7,9 @@ from typing import Any
 GENERATION_VERSION = "2.0.0"
 SUPPORTED_TYPES = ("HIIT", "Zone 2", "Sweet Spot", "VO2max", "Power", "Cadence")
 ROUNDING_STEP_SECONDS = 5
+MAIN_SET_ROLES = {"main_set", "peak", "cadence_low", "cadence_high"}
+HIGH_INTENSITY_RPE = 8.0
+HARD_RESET_AFTER_SECONDS = 15 * 60
 
 
 @dataclass(frozen=True)
@@ -21,6 +24,118 @@ DIFFICULTY_POLICIES = {
     "beginner": DifficultyPolicy(0.75, 1.30, 0.90, 1.00),
     "intermediate": DifficultyPolicy(1.00, 1.00, 1.00, 1.00),
     "advanced": DifficultyPolicy(1.15, 0.82, 1.07, 1.12),
+}
+
+HARD_DURATION_POLICIES: dict[int, dict[str, Any]] = {
+    20: {
+        "warmup": 270,
+        "cooldown": 150,
+        "taper": 60,
+        "high_intensity_minutes": {
+            "HIIT": 8,
+            "VO2max": 8,
+            "Sweet Spot": 8,
+            "Power": 5,
+            "Cadence": 4,
+            "Zone 2": 4,
+        },
+    },
+    30: {
+        "warmup": 330,
+        "cooldown": 180,
+        "taper": 120,
+        "high_intensity_minutes": {
+            "HIIT": 12,
+            "VO2max": 12,
+            "Sweet Spot": 12,
+            "Power": 7,
+            "Cadence": 6,
+            "Zone 2": 6,
+        },
+    },
+    40: {
+        "warmup": 390,
+        "cooldown": 240,
+        "taper": 300,
+        "high_intensity_minutes": {
+            "HIIT": 16,
+            "VO2max": 16,
+            "Sweet Spot": 16,
+            "Power": 10,
+            "Cadence": 9,
+            "Zone 2": 9,
+        },
+    },
+    60: {
+        "warmup": 480,
+        "cooldown": 300,
+        "taper": 300,
+        "high_intensity_minutes": {
+            "HIIT": 25,
+            "VO2max": 25,
+            "Sweet Spot": 25,
+            "Power": 16,
+            "Cadence": 14,
+            "Zone 2": 14,
+        },
+    },
+}
+
+HARD_TYPE_POLICIES: dict[str, dict[str, Any]] = {
+    "HIIT": {
+        "work_intensity": (112, 122),
+        "peak_intensity": (120, 132),
+        "work_rpe": 8.0,
+        "peak_rpe": 9.0,
+        "recovery_ratio_floor": 0.40,
+        "cadence": (90, 100),
+        "blocks": (4, 5, 6, 8),
+    },
+    "VO2max": {
+        "work_intensity": (112, 120),
+        "peak_intensity": (118, 128),
+        "work_rpe": 8.0,
+        "peak_rpe": 9.0,
+        "recovery_ratio_floor": 0.50,
+        "cadence": (85, 95),
+        "blocks": (2, 3, 4, 5),
+    },
+    "Sweet Spot": {
+        "work_intensity": (96, 102),
+        "peak_intensity": (100, 108),
+        "work_rpe": 8.0,
+        "peak_rpe": 8.5,
+        "recovery_ratio_floor": 0.25,
+        "cadence": (82, 92),
+        "blocks": (1, 2, 2, 3),
+    },
+    "Power": {
+        "work_intensity": (130, 145),
+        "peak_intensity": (145, 160),
+        "work_rpe": 9.0,
+        "peak_rpe": 10.0,
+        "recovery_ratio_floor": 1.00,
+        "cadence": (55, 70),
+        "blocks": (5, 6, 8, 10),
+    },
+    "Cadence": {
+        "work_intensity": (88, 96),
+        "peak_intensity": (94, 102),
+        "work_rpe": 8.0,
+        "peak_rpe": 8.5,
+        "recovery_ratio_floor": 0.50,
+        "cadence": (70, 110),
+        "blocks": (4, 5, 6, 8),
+    },
+    "Zone 2": {
+        "work_intensity": (88, 94),
+        "peak_intensity": (90, 98),
+        "work_rpe": 8.0,
+        "peak_rpe": 8.0,
+        "recovery_ratio_floor": 0.15,
+        "cadence": (82, 92),
+        "blocks": (1, 1, 2, 2),
+    },
 }
 
 
@@ -99,37 +214,46 @@ def plan_workout(
     if target_minutes <= 0:
         raise ValueError("duration must be positive")
 
-    difficulty = DIFFICULTY_POLICIES.get(
-        fitness_level, DIFFICULTY_POLICIES["intermediate"]
-    )
     target_seconds = target_minutes * 60
-    warmup_seconds = int(
-        min(420, max(180, target_seconds // 6) * difficulty.minimum_warmup_scale)
-    )
-    cooldown_seconds = min(300, max(180, target_seconds // 9))
-    if warmup_seconds + cooldown_seconds >= target_seconds:
-        warmup_seconds = target_seconds // 3
-        cooldown_seconds = target_seconds // 4
-    main_seconds = target_seconds - warmup_seconds - cooldown_seconds
-
-    intervals = _progressive_warmup(warmup_seconds)
-    intervals.extend(
-        _type_blocks(template, workout_type, fitness_level, main_seconds)
-    )
-    intervals.append(
-        _segment(
-            role="cooldown",
-            block_id=f"{workout_type.lower()}-cooldown",
-            repetition=1,
-            duration_seconds=cooldown_seconds,
-            intensity_range=(40, 55),
-            rpe=2.0,
-            cadence_range=(65, 80),
-            training_zone="Recovery",
-            inferred=True,
+    if fitness_level == "advanced":
+        intervals = _hard_workout(
+            target_minutes,
+            workout_type,
+            template,
         )
-    )
+    else:
+        difficulty = DIFFICULTY_POLICIES.get(
+            fitness_level, DIFFICULTY_POLICIES["intermediate"]
+        )
+        warmup_seconds = int(
+            min(420, max(180, target_seconds // 6) * difficulty.minimum_warmup_scale)
+        )
+        cooldown_seconds = min(300, max(180, target_seconds // 9))
+        if warmup_seconds + cooldown_seconds >= target_seconds:
+            warmup_seconds = target_seconds // 3
+            cooldown_seconds = target_seconds // 4
+        main_seconds = target_seconds - warmup_seconds - cooldown_seconds
+
+        intervals = _progressive_warmup(warmup_seconds)
+        intervals.extend(
+            _type_blocks(template, workout_type, fitness_level, main_seconds)
+        )
+        intervals.append(
+            _segment(
+                role="cooldown",
+                block_id=f"{workout_type.lower()}-cooldown",
+                repetition=1,
+                duration_seconds=cooldown_seconds,
+                intensity_range=(40, 55),
+                rpe=2.0,
+                cadence_range=(65, 80),
+                training_zone="Recovery",
+                inferred=True,
+            )
+        )
+
     _reconcile_exactly(intervals, target_seconds)
+    metrics = _difficulty_metrics(intervals, fitness_level)
 
     for index, interval in enumerate(intervals):
         interval["order"] = index + 1
@@ -146,7 +270,263 @@ def plan_workout(
         "generation_version": GENERATION_VERSION,
         "planner": workout_type,
         "difficulty": fitness_level,
+        "difficulty_metrics": metrics,
     }
+
+
+def _hard_workout(
+    target_minutes: int,
+    workout_type: str,
+    template: dict[str, Any],
+) -> list[dict[str, Any]]:
+    if target_minutes not in HARD_DURATION_POLICIES:
+        raise ValueError(
+            f"No hard policy for {workout_type} and {target_minutes} minutes"
+        )
+    duration_policy = HARD_DURATION_POLICIES[target_minutes]
+    type_policy = HARD_TYPE_POLICIES[workout_type]
+    duration_index = (20, 30, 40, 60).index(target_minutes)
+    target_seconds = target_minutes * 60
+    warmup_seconds = int(duration_policy["warmup"])
+    cooldown_seconds = int(duration_policy["cooldown"])
+    taper_seconds = int(duration_policy["taper"])
+    main_seconds = target_seconds - warmup_seconds - cooldown_seconds
+    high_intensity_seconds = int(
+        duration_policy["high_intensity_minutes"][workout_type] * 60
+    )
+    block_count = int(type_policy["blocks"][duration_index])
+    recovery_seconds = _round_up_to_five(
+        int(
+            round(
+                high_intensity_seconds
+                * float(type_policy["recovery_ratio_floor"])
+            )
+        )
+    )
+    if block_count > 1:
+        recovery_seconds = max(
+            recovery_seconds,
+            (block_count - 1) * ROUNDING_STEP_SECONDS
+            * (30 // ROUNDING_STEP_SECONDS),
+        )
+    base_seconds = main_seconds - high_intensity_seconds - recovery_seconds - taper_seconds
+    if base_seconds < 0:
+        raise ValueError(
+            f"Hard {workout_type} policy exceeds the {target_minutes}-minute duration"
+        )
+
+    intervals = _progressive_warmup(warmup_seconds)
+    cadence = _cadence_range(TYPE_POLICIES[workout_type], template)
+    if base_seconds:
+        intervals.append(
+            _segment(
+                role="base",
+                block_id=f"{workout_type.lower().replace(' ', '-')}-base",
+                repetition=1,
+                duration_seconds=base_seconds,
+                intensity_range=(65, 75),
+                rpe=5.5,
+                cadence_range=cadence,
+                training_zone="Endurance",
+                inferred=True,
+            )
+        )
+
+    intervals.extend(
+        _hard_intervals(
+            workout_type,
+            target_minutes,
+            high_intensity_seconds,
+            recovery_seconds,
+            block_count,
+            cadence,
+        )
+    )
+    intervals.extend(_hard_taper(taper_seconds))
+    intervals.append(
+        _segment(
+            role="cooldown",
+            block_id=f"{workout_type.lower()}-cooldown",
+            repetition=1,
+            duration_seconds=cooldown_seconds,
+            intensity_range=(40, 55),
+            rpe=2.0,
+            cadence_range=(65, 80),
+            training_zone="Recovery",
+            inferred=True,
+        )
+    )
+    return intervals
+
+
+def _hard_intervals(
+    workout_type: str,
+    target_minutes: int,
+    work_seconds: int,
+    recovery_seconds: int,
+    block_count: int,
+    cadence: tuple[float, float],
+) -> list[dict[str, Any]]:
+    policy = HARD_TYPE_POLICIES[workout_type]
+    work_allocations = _allocate_rounded_seconds(work_seconds, (1,) * block_count)
+    recovery_allocations = (
+        _allocate_rounded_seconds(recovery_seconds, (1,) * (block_count - 1))
+        if block_count > 1
+        else [recovery_seconds] if recovery_seconds else []
+    )
+    if recovery_allocations and any(seconds < 30 for seconds in recovery_allocations):
+        raise ValueError(f"Hard {workout_type} recovery fell below 30 seconds")
+
+    intervals: list[dict[str, Any]] = []
+    reset_gaps: set[int] = set()
+    if target_minutes >= 40 and block_count > 1:
+        cumulative = 0
+        for index, duration in enumerate(work_allocations[:-1]):
+            cumulative += duration
+            next_duration = work_allocations[index + 1]
+            if cumulative + next_duration > HARD_RESET_AFTER_SECONDS:
+                reset_gaps.add(index)
+                cumulative = 0
+        if not reset_gaps:
+            reset_gaps.add((block_count - 1) // 2)
+    for index, duration in enumerate(work_allocations):
+        is_peak = index == block_count - 1
+        if workout_type == "Cadence" and not is_peak:
+            work_cadence, role = _cadence_drill_range(index + 1)
+        else:
+            work_cadence = tuple(float(value) for value in policy["cadence"])
+            role = "peak" if is_peak else "main_set"
+        intervals.append(
+            _segment(
+                role=role,
+                block_id=f"{workout_type.lower().replace(' ', '-')}-{index + 1}",
+                repetition=index + 1,
+                duration_seconds=duration,
+                intensity_range=(
+                    policy["peak_intensity"]
+                    if is_peak
+                    else policy["work_intensity"]
+                ),
+                rpe=float(
+                    policy["peak_rpe"] if is_peak else policy["work_rpe"]
+                ),
+                cadence_range=work_cadence,
+                training_zone=TYPE_POLICIES[workout_type]["training_zone"],
+                inferred=True,
+            )
+        )
+        if index >= len(work_allocations) - 1 and block_count > 1:
+            continue
+        if block_count > 1 and index >= len(recovery_allocations):
+            continue
+        recovery_index = 0 if block_count == 1 else index
+        is_reset = index in reset_gaps
+        intervals.append(
+            _segment(
+                role="reset" if is_reset else "recovery",
+                block_id=(
+                    f"{workout_type.lower().replace(' ', '-')}-reset"
+                    if is_reset
+                    else f"{workout_type.lower().replace(' ', '-')}-recovery-{index + 1}"
+                ),
+                repetition=index + 1,
+                duration_seconds=recovery_allocations[recovery_index],
+                intensity_range=(45, 58),
+                rpe=2.5,
+                cadence_range=_recovery_cadence(work_cadence),
+                training_zone="Recovery",
+                inferred=True,
+            )
+        )
+    return intervals
+
+
+def _hard_taper(total_seconds: int) -> list[dict[str, Any]]:
+    allocations = _allocate_rounded_seconds(total_seconds, (2, 1))
+    phases = (
+        ("taper", (58, 68), 4.0),
+        ("taper_easy", (48, 58), 3.0),
+    )
+    return [
+        _segment(
+            role=role,
+            block_id=f"hard-taper-{index}",
+            repetition=index,
+            duration_seconds=duration,
+            intensity_range=intensity,
+            rpe=rpe,
+            cadence_range=(68, 82),
+            training_zone="Recovery",
+            inferred=True,
+        )
+        for index, ((role, intensity, rpe), duration) in enumerate(
+            zip(phases, allocations), start=1
+        )
+    ]
+
+
+def _difficulty_metrics(
+    intervals: list[dict[str, Any]], fitness_level: str
+) -> dict[str, Any]:
+    high_intensity = [
+        item
+        for item in intervals
+        if item.get("role") in MAIN_SET_ROLES
+        and float(item.get("rpe", 0)) >= HIGH_INTENSITY_RPE
+    ]
+    work = [
+        item for item in intervals if item.get("role") in MAIN_SET_ROLES
+    ]
+    main_phase_seconds = sum(
+        int(item["duration_seconds"])
+        for item in intervals
+        if item.get("role") not in {
+            "warmup",
+            "activation",
+            "cooldown",
+        }
+    )
+    high_intensity_seconds = sum(
+        int(item["duration_seconds"]) for item in high_intensity
+    )
+    work_seconds = sum(int(item["duration_seconds"]) for item in work)
+    recovery_seconds = sum(
+        int(item["duration_seconds"])
+        for item in intervals
+        if item.get("role") in {"recovery", "reset"}
+    )
+    peak_rpe = max(
+        (float(item.get("rpe", 0)) for item in work),
+        default=0.0,
+    )
+    result = {
+        "total_high_intensity_seconds": high_intensity_seconds,
+        "total_high_intensity_minutes": high_intensity_seconds / 60,
+        "main_set_high_intensity_share": round(
+            high_intensity_seconds / main_phase_seconds, 4
+        )
+        if main_phase_seconds
+        else 0.0,
+        "peak_rpe": peak_rpe,
+        "hard_block_count": len(high_intensity),
+        "recovery_seconds_per_work_second": round(
+            recovery_seconds / work_seconds, 4
+        )
+        if work_seconds
+        else 0.0,
+        "high_intensity_definition": "rpe >= 8",
+        "validation_status": (
+            "hypothesis_pending_post_workout_feedback"
+            if fitness_level == "advanced"
+            else "existing_policy_baseline"
+        ),
+    }
+    if fitness_level == "advanced":
+        result["maximum_high_intensity_seconds_between_resets"] = (
+            HARD_RESET_AFTER_SECONDS
+        )
+        result["reset_interval_evidence"] = "trainer_review_assumption"
+    return result
 
 
 def _progressive_warmup(total_seconds: int) -> list[dict[str, Any]]:
@@ -364,6 +744,35 @@ def _allocate_seconds(total: int, weights: tuple[int, ...]) -> list[int]:
         elif allocation[position] > 1:
             allocation[position] -= 1
     return allocation
+
+
+def _allocate_rounded_seconds(total: int, weights: tuple[int, ...]) -> list[int]:
+    if total < len(weights) * ROUNDING_STEP_SECONDS:
+        raise ValueError("Insufficient duration for positive 5-second segments")
+    units = total // ROUNDING_STEP_SECONDS
+    if total % ROUNDING_STEP_SECONDS:
+        raise ValueError("Total must be a 5-second multiple")
+    weight_total = sum(max(1, weight) for weight in weights)
+    allocation = [1] * len(weights)
+    remaining = units - len(weights)
+    apportioned = [
+        int(remaining * max(1, weight) / weight_total)
+        for weight in weights
+    ]
+    for index, value in enumerate(apportioned):
+        allocation[index] += value
+    difference = units - sum(allocation)
+    for index in range(difference):
+        allocation[index % len(allocation)] += 1
+    return [value * ROUNDING_STEP_SECONDS for value in allocation]
+
+
+def _round_up_to_five(seconds: int) -> int:
+    return (
+        (seconds + ROUNDING_STEP_SECONDS - 1)
+        // ROUNDING_STEP_SECONDS
+        * ROUNDING_STEP_SECONDS
+    )
 
 
 def _reconcile_exactly(intervals: list[dict[str, Any]], target_seconds: int) -> None:

@@ -39,7 +39,7 @@ export function WorkoutProfile({ phases, currentIndex, equalWidths = false }: Wo
         <span aria-hidden="true"> · </span>
         <Num>{phases.length}</Num> phases
         <span aria-hidden="true"> · </span>
-        <Num>{summary.averageIntensity}</Num>% FTP average
+        <Num>{summary.averageIntensity}</Num>% relative effort average
         </p>
       </div>
 
@@ -105,8 +105,8 @@ function formatDuration(seconds: number) {
 
 function formatIntensity(phase: WorkoutSegment) {
   const { targetIntensityPercentMin: min, targetIntensityPercentMax: max } = phase;
-  if (min === null || max === null) return "FTP unavailable";
-  return min === max ? <><Num>{min}</Num>% FTP</> : <><Num>{min}–{max}</Num>% FTP</>;
+  if (min === null || max === null) return "relative effort unavailable";
+  return min === max ? <><Num>{min}</Num>% effort</> : <><Num>{min}–{max}</Num>% effort</>;
 }
 
 function formatCadence(phase: WorkoutSegment) {

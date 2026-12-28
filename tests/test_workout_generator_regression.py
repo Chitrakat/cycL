@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from generators.planner import _reconcile_exactly
+from generators.planner import HARD_TYPE_POLICIES, _reconcile_exactly
 from generators.workout_generator import WorkoutGenerator
 
 
@@ -17,6 +17,33 @@ TYPE_TEMPLATES = {
     "Power": (25, 95, 62),
     "Cadence": (90, 90, 90),
 }
+
+
+def _template(workout_type: str, duration_minutes: int) -> dict[str, object]:
+    work, recovery, cadence = TYPE_TEMPLATES[workout_type]
+    return {
+        "template_version": 5,
+        "duration_minutes": duration_minutes,
+        "work_duration_seconds": work,
+        "rest_duration_seconds": recovery,
+        "default_cadence_rpm": cadence,
+        "source_workout_ids": ["regression-fixture"],
+        "source_confidence": 0.9,
+    }
+
+
+def _contains_forbidden_output_term(value):
+    if isinstance(value, dict):
+        return any(
+            any(token in str(key).lower() for token in ("ftp", "watt"))
+            or _contains_forbidden_output_term(child)
+            for key, child in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_contains_forbidden_output_term(child) for child in value)
+    return isinstance(value, str) and any(
+        token in value.lower() for token in (" ftp", "watt")
+    )
 
 
 @pytest.fixture
@@ -248,3 +275,212 @@ def test_generated_durations_are_rounded_exact_and_valid(
     assert workout["validation"]["structure_valid"]
     assert [segment["role"] for segment in workout["intervals"]][0] == "warmup"
     assert [segment["role"] for segment in workout["intervals"]][-1] == "cooldown"
+
+
+@pytest.mark.parametrize("workout_type", TYPE_TEMPLATES)
+@pytest.mark.parametrize("duration_minutes", [20, 30, 40, 60])
+def test_hard_strictly_exceeds_medium_metrics(
+    generator, workout_type, duration_minutes
+):
+    template = _template(workout_type, duration_minutes)
+    medium = generator.generate_from_template(
+        template,
+        duration_minutes,
+        workout_type,
+        difficulty="medium",
+        strict=True,
+    )
+    hard = generator.generate_from_template(
+        template,
+        duration_minutes,
+        workout_type,
+        difficulty="hard",
+        strict=True,
+    )
+
+    medium_metrics = medium["difficulty_metrics"]
+    hard_metrics = hard["difficulty_metrics"]
+    assert (
+        hard_metrics["total_high_intensity_seconds"]
+        > medium_metrics["total_high_intensity_seconds"]
+    )
+    assert hard_metrics["peak_rpe"] > medium_metrics["peak_rpe"]
+    assert (
+        hard_metrics["recovery_seconds_per_work_second"]
+        <= medium_metrics["recovery_seconds_per_work_second"]
+    )
+    assert (
+        hard_metrics["validation_status"]
+        == "hypothesis_pending_post_workout_feedback"
+    )
+
+
+@pytest.mark.parametrize("workout_type", TYPE_TEMPLATES)
+def test_hard_high_intensity_minutes_strictly_scale_with_duration(
+    generator, workout_type
+):
+    high_intensity_minutes = []
+    for duration_minutes in (20, 30, 40, 60):
+        workout = generator.generate_from_template(
+            _template(workout_type, duration_minutes),
+            duration_minutes,
+            workout_type,
+            difficulty="hard",
+            strict=True,
+        )
+        high_intensity_minutes.append(
+            workout["difficulty_metrics"]["total_high_intensity_minutes"]
+        )
+
+    assert all(
+        shorter < longer
+        for shorter, longer in zip(
+            high_intensity_minutes, high_intensity_minutes[1:]
+        )
+    )
+
+
+@pytest.mark.parametrize("workout_type", TYPE_TEMPLATES)
+def test_long_hard_workout_has_reset_peak_and_decreasing_effort(
+    generator, workout_type
+):
+    workout = generator.generate_from_template(
+        _template(workout_type, 40),
+        40,
+        workout_type,
+        difficulty="hard",
+        strict=True,
+    )
+    intervals = workout["intervals"]
+
+    assert intervals[0]["role"] == "warmup"
+    assert any(item["role"] == "activation" for item in intervals)
+    assert any(item["role"] == "reset" for item in intervals)
+    peak_index = max(
+        index for index, item in enumerate(intervals) if item["role"] == "peak"
+    )
+    decreasing = [
+        item
+        for item in intervals[peak_index + 1 :]
+        if item["role"] != "cooldown"
+    ]
+    assert sum(item["duration_seconds"] for item in decreasing) >= 300
+    assert all(
+        item["duration_seconds"] >= 30
+        for item in intervals
+        if item["role"] in {"recovery", "reset"}
+    )
+    assert (
+        workout["difficulty_metrics"]["reset_interval_evidence"]
+        == "trainer_review_assumption"
+    )
+    assert (
+        workout["difficulty_metrics"][
+            "maximum_high_intensity_seconds_between_resets"
+        ]
+        == 900
+    )
+
+
+def test_hard_warmup_scales_with_duration_and_is_capped(generator):
+    warmup_seconds = []
+    for duration_minutes in (20, 30, 40, 60):
+        workout = generator.generate_from_template(
+            _template("HIIT", duration_minutes),
+            duration_minutes,
+            "HIIT",
+            difficulty="hard",
+            strict=True,
+        )
+        warmup = [
+            item
+            for item in workout["intervals"]
+            if item["role"] in {"warmup", "activation"}
+        ]
+        warmup_seconds.append(sum(item["duration_seconds"] for item in warmup))
+        main_intensity = min(
+            item["target_intensity_percent_min"]
+            for item in workout["intervals"]
+            if item["role"] in {"main_set", "peak"}
+        )
+        assert any(item["role"] == "activation" for item in warmup)
+        assert max(
+            item["target_intensity_percent_max"] for item in warmup
+        ) < main_intensity
+
+    assert warmup_seconds == [270, 330, 390, 480]
+    assert max(warmup_seconds) == 480
+
+
+@pytest.mark.parametrize("workout_type", TYPE_TEMPLATES)
+@pytest.mark.parametrize("duration_minutes", [20, 30, 40, 60])
+def test_hard_recovery_respects_reviewed_type_floor(
+    generator, workout_type, duration_minutes
+):
+    workout = generator.generate_from_template(
+        _template(workout_type, duration_minutes),
+        duration_minutes,
+        workout_type,
+        difficulty="hard",
+        strict=True,
+    )
+    assert (
+        workout["difficulty_metrics"]["recovery_seconds_per_work_second"]
+        >= HARD_TYPE_POLICIES[workout_type]["recovery_ratio_floor"]
+    )
+
+
+@pytest.mark.parametrize("workout_type", TYPE_TEMPLATES)
+@pytest.mark.parametrize("duration_minutes", [20, 30, 40, 60])
+def test_hard_output_is_five_second_exact_and_excludes_forbidden_terms(
+    generator, workout_type, duration_minutes
+):
+    workout = generator.generate_from_template(
+        _template(workout_type, duration_minutes),
+        duration_minutes,
+        workout_type,
+        difficulty="hard",
+        strict=True,
+    )
+    durations = [item["duration_seconds"] for item in workout["intervals"]]
+
+    assert sum(durations) == duration_minutes * 60
+    assert all(duration > 0 and duration % 5 == 0 for duration in durations)
+    assert not _contains_forbidden_output_term(workout)
+
+
+@pytest.mark.parametrize("difficulty", ["easy", "medium"])
+def test_easy_and_medium_interval_shapes_are_unchanged(generator, difficulty):
+    workout = generator.generate_from_template(
+        _template("HIIT", 30),
+        30,
+        "HIIT",
+        difficulty=difficulty,
+        strict=True,
+    )
+    assert [item["role"] for item in workout["intervals"]] == [
+        "warmup",
+        "warmup",
+        "activation",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "main_set",
+        "recovery",
+        "peak",
+        "recovery",
+        "cooldown",
+    ]

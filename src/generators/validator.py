@@ -5,7 +5,17 @@ from typing import Any
 
 
 HIGH_INTENSITY_THRESHOLD = 90.0
+HARD_RESET_AFTER_SECONDS = 15 * 60
 MAIN_ROLES = {"main_set", "peak", "cadence_low", "cadence_high"}
+HARD_WARMUP_ROLES = {"warmup", "activation"}
+HARD_RECOVERY_FLOORS = {
+    "HIIT": 0.40,
+    "VO2max": 0.50,
+    "Sweet Spot": 0.25,
+    "Power": 1.00,
+    "Cadence": 0.50,
+    "Zone 2": 0.15,
+}
 TEMPLATE_DURATION_FIELDS = {
     "duration",
     "duration_seconds",
@@ -130,9 +140,15 @@ def validate_generated(
         recovery_seconds = sum(
             _duration_seconds(interval)
             for interval in intervals
-            if _role(interval) == "recovery"
+            if _role(interval) in {"recovery", "reset"}
         )
-        threshold = 0.55 if workout_type in {"HIIT", "VO2max"} else 0.20
+        threshold = (
+            HARD_RECOVERY_FLOORS[workout_type]
+            if workout.get("difficulty") == "hard"
+            else 0.55
+            if workout_type in {"HIIT", "VO2max"}
+            else 0.20
+        )
         if work_seconds and recovery_seconds / work_seconds < threshold:
             failures.append("insufficient recovery")
 
@@ -152,6 +168,11 @@ def validate_generated(
         }
         if not {"cadence_low", "cadence_high"}.issubset(work_roles):
             failures.append("cadence workout lacks low/high drills")
+
+    if workout.get("difficulty") == "hard":
+        failures.extend(
+            _hard_policy_failures(workout, intervals, target_duration)
+        )
 
     metadata_failures = []
     if not workout.get("template_version"):
@@ -282,6 +303,127 @@ def _ordering_failures(roles: list[str]) -> list[str]:
     ):
         failures.append("cooldown occurs before main set")
     return failures
+
+
+def _hard_policy_failures(
+    workout: dict[str, Any],
+    intervals: list[dict[str, Any]],
+    target_duration: int,
+) -> list[str]:
+    failures: list[str] = []
+    warmup = [
+        item for item in intervals if _role(item) in HARD_WARMUP_ROLES
+    ]
+    if not warmup:
+        failures.append("hard workout is missing warmup")
+    elif not any(_role(item) == "activation" for item in warmup):
+        failures.append("hard workout warmup is missing a primer")
+    elif max(
+        (_intensity_midpoint(item) or 0.0)
+        for item in warmup
+    ) >= max(
+        (
+            _intensity_midpoint(item) or 0.0
+            for item in intervals
+            if _role(item) in MAIN_ROLES
+        ),
+        default=0.0,
+    ):
+        failures.append("hard workout warmup reaches main-set intensity")
+
+    for index, item in enumerate(intervals, start=1):
+        if _role(item) in {"recovery", "reset"} and int(
+            item.get("duration_seconds", 0) or 0
+        ) < 30:
+            failures.append(f"segment {index} recovery is below 30 seconds")
+
+    peak_positions = [
+        index for index, item in enumerate(intervals) if _role(item) == "peak"
+    ]
+    main_positions = [
+        index for index, item in enumerate(intervals) if _role(item) in MAIN_ROLES
+    ]
+    if not peak_positions:
+        failures.append("hard workout is missing peak")
+    elif main_positions:
+        start = min(main_positions)
+        end = max(main_positions)
+        span = end - start
+        last_third_start = start + (span * 2) // 3 if span else start
+        if max(peak_positions) < last_third_start:
+            failures.append("hard peak is not in the final third of main work")
+
+    if peak_positions:
+        peak_index = max(peak_positions)
+        post_peak = [
+            item
+            for item in intervals[peak_index + 1 :]
+            if _role(item) != "cooldown"
+        ]
+        easy_post_peak = sum(
+            int(item.get("duration_seconds", 0) or 0)
+            for item in post_peak
+            if (_intensity_midpoint(item) or 100.0) <= 70
+        )
+        minimum_easy = 300 if target_duration >= 40 else 30
+        if easy_post_peak < minimum_easy:
+            failures.append(
+                "hard workout lacks required decreasing effort after peak"
+            )
+
+    if target_duration > 30 and not any(
+        _role(item) == "reset" for item in intervals
+    ):
+        failures.append("long hard workout is missing an easier reset")
+
+    metrics = workout.get("difficulty_metrics")
+    if (
+        not isinstance(metrics, dict)
+        or metrics.get("validation_status")
+        != "hypothesis_pending_post_workout_feedback"
+    ):
+        failures.append("hard metrics are not marked as a hypothesis")
+    elif (
+        metrics.get("maximum_high_intensity_seconds_between_resets")
+        != HARD_RESET_AFTER_SECONDS
+        or metrics.get("reset_interval_evidence")
+        != "trainer_review_assumption"
+    ):
+        failures.append("hard reset interval is not labeled as a trainer assumption")
+
+    uninterrupted_hard_work = 0
+    for item in intervals:
+        if (
+            _role(item) in MAIN_ROLES
+            and float(item.get("rpe", 0) or 0) >= 8
+        ):
+            uninterrupted_hard_work += int(
+                item.get("duration_seconds", 0) or 0
+            )
+            if uninterrupted_hard_work > HARD_RESET_AFTER_SECONDS:
+                failures.append("hard workout exceeds 15 minutes without a reset")
+                break
+        elif _role(item) == "reset":
+            uninterrupted_hard_work = 0
+
+    if _contains_forbidden_output_term(workout):
+        failures.append("generated output contains a forbidden physiological term")
+    return failures
+
+
+def _contains_forbidden_output_term(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(
+            any(token in str(key).lower() for token in ("ftp", "watt"))
+            or _contains_forbidden_output_term(child)
+            for key, child in value.items()
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_contains_forbidden_output_term(child) for child in value)
+    if isinstance(value, str):
+        lowered = value.lower()
+        return any(token in lowered for token in (" ftp", "watt"))
+    return False
 
 
 def _role(interval: dict[str, Any]) -> str:

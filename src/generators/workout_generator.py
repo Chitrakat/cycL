@@ -5,7 +5,13 @@ from typing import Any
 from uuid import uuid4
 
 from generators.personalizer import personalize
-from generators.planner import GENERATION_VERSION, SUPPORTED_TYPES, plan_workout
+from generators.planner import (
+    GENERATION_VERSION,
+    HARD_DURATION_POLICIES,
+    HARD_TYPE_POLICIES,
+    SUPPORTED_TYPES,
+    plan_workout,
+)
 from generators.template_manager import get_template
 from generators.validator import validate_generated, validate_template
 
@@ -68,6 +74,14 @@ class WorkoutGenerator:
 
         planner_level = _planner_level(fitness_level, difficulty)
         planned = plan_workout(template, duration, workout_type, planner_level)
+        if planner_level == "advanced":
+            medium = plan_workout(template, duration, workout_type, "intermediate")
+            _validate_hard_ordering(
+                workout_type,
+                duration,
+                medium["difficulty_metrics"],
+                planned["difficulty_metrics"],
+            )
         intervals = personalize(planned["intervals"])
         template_version = int(template.get("template_version", template.get("version", 1)))
         source_ids = template.get("source_workout_ids", [])
@@ -101,6 +115,7 @@ class WorkoutGenerator:
             "target_duration_seconds": duration * 60,
             "actual_duration_seconds": actual_seconds,
             "estimated_training_load": estimated_load,
+            "difficulty_metrics": planned["difficulty_metrics"],
             "fitness_level": fitness_level,
             "difficulty": difficulty or _difficulty_name(fitness_level),
             "generated_at": generated_at.isoformat(),
@@ -150,3 +165,43 @@ def _difficulty_name(fitness_level: str) -> str:
         "intermediate": "medium",
         "advanced": "hard",
     }[fitness_level]
+
+
+def _validate_hard_ordering(
+    workout_type: str,
+    duration: int,
+    medium: dict[str, Any],
+    hard: dict[str, Any],
+) -> None:
+    failures = []
+    if (
+        hard["total_high_intensity_seconds"]
+        <= medium["total_high_intensity_seconds"]
+    ):
+        failures.append("hard high-intensity minutes do not exceed medium")
+    if hard["peak_rpe"] <= medium["peak_rpe"]:
+        failures.append("hard peak RPE does not exceed medium")
+    if (
+        hard["recovery_seconds_per_work_second"]
+        > medium["recovery_seconds_per_work_second"]
+    ):
+        failures.append("hard recovery/work exceeds medium")
+    recovery_floor = float(
+        HARD_TYPE_POLICIES[workout_type]["recovery_ratio_floor"]
+    )
+    if hard["recovery_seconds_per_work_second"] < recovery_floor:
+        failures.append("hard recovery/work falls below its reviewed floor")
+    expected_high_intensity_seconds = int(
+        HARD_DURATION_POLICIES[duration]["high_intensity_minutes"][workout_type]
+        * 60
+    )
+    if (
+        hard["total_high_intensity_seconds"]
+        != expected_high_intensity_seconds
+    ):
+        failures.append("hard high-intensity exposure misses its duration cap")
+    if failures:
+        raise ValueError(
+            f"Hard {workout_type} {duration}-minute policy failed ordering: "
+            + "; ".join(failures)
+        )

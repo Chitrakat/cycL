@@ -321,7 +321,7 @@ export function WorkoutScreen({
 
           <div className="live-workout__stats">
             <Target
-              label={LIVE_WORKOUT_COPY.ftp}
+              label={LIVE_WORKOUT_COPY.relativeIntensity}
               value={ftpRangeLabel(stats.intensityPercentMin, stats.intensityPercentMax)}
               themeColor={theme.core}
             />

@@ -59,7 +59,7 @@ def test_validate_generated_rejects_unrounded_duration():
     assert "segment 1 duration is not a 5-second step" in result["failures"]
 
 
-def test_validate_generated_accepts_single_flat_hard_warmup():
+def test_validate_generated_rejects_single_flat_hard_warmup():
     workout = _valid_workout()
     warmup = [
         segment
@@ -79,8 +79,8 @@ def test_validate_generated_accepts_single_flat_hard_warmup():
 
     result = validate_generated(workout, target_duration=20, workout_type="HIIT")
 
-    assert result["ok"]
-    assert not any("progressive" in reason for reason in result["failures"])
+    assert not result["ok"]
+    assert "hard workout warmup is missing a primer" in result["failures"]
 
 
 def test_validate_generated_rejects_missing_warmup():

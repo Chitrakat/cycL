@@ -8,7 +8,7 @@ export const LIVE_WORKOUT_COPY = {
   totalTimeRemaining: "Total Time Remaining",
   next: "Next",
   lastZone: "Last zone",
-  ftp: "% FTP",
+  relativeIntensity: "% effort",
   cadence: "Cadence",
   rpeZone: "RPE / Zone",
   pause: "Pause",

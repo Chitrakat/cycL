@@ -2,14 +2,14 @@ import type p5 from "p5";
 
 export const heroSketchConfig = {
   colors: ["#5eaa12", "#ff8d28", "#ff383c", "#cf00b4"],
-  frameRate: 30,
-  referenceFrameRate: 2, // changing it from 2 to 200 is cool
+  frameRate: 20,
+  referenceFrameRate: 5, // changing it from 2 to 200 is cool, 50 shows ++ clarity - mess 
   radius: 40, // 10 makes things dizzier
   minimumCircleCount: 18,
-  initialAngle: 180,
-  initialVelocity: 0.8, // chaning to 1000 – there is motion but clarity
+  initialAngle: 270,
+  initialVelocity: 0.5, // chaning to 1000 – there is motion but clarity, 10 is cool 
   velocityDivisor: 200, //200
-  backgroundTrail: 60,
+  backgroundTrail: 30,
   strokeWeight: 0,
   fill: "#000000",
 } as const;

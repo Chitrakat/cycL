@@ -1,43 +1,154 @@
 # Cyc.ly Workout Generation: Issues and Multi-Phase Improvement Plan
 
-## Phase 11: Hard / Advanced Rider Progression and Clean Segment Timing
+## Phase 11: Measurable Hard Difficulty and Clean Segment Timing
 
 ### Objective
 
-Make advanced and hard rides genuinely more demanding without changing rider FTP, and make generated set durations visually and mechanically clean.
+Make hard rides measurably harder than medium rides without changing the
+selected rider level, and preserve exact, five-second-clean timing. This phase
+changes hard generation only. It does not change classifier or extraction
+logic.
 
-### Hard + Advanced Policy
+### Source Evidence Before Policy Values
 
-Difficulty and rider level should remain separate controls. A hard workout is a
-hard workout for a rider at any supported level; an advanced rider receives
-advanced defaults rather than a fake FTP change.
+The 43 processed records mirror the 43 source workout records. A record is
+counted as usable here when it is a JSON object with the requested exact
+duration and at least one positive-length interval.
 
-Recommended policy:
+| Workout type | Usable 40 min | Usable 60 min | Long-hard evidence label |
+|---|---:|---:|---|
+| HIIT | 6 | 0 | 40 min source-data-derived shape; 60 min extrapolated |
+| VO2max | 0 | 0 | 40/60 min extrapolated |
+| Sweet Spot | 0 | 0 | 40/60 min extrapolated |
+| Power | 0 | 0 | 40/60 min extrapolated |
+| Cadence | 0 | 0 | 40/60 min extrapolated |
+| Zone 2 | 0 | 0 | 40/60 min extrapolated |
 
-| Dimension | Easy | Medium | Hard | Advanced adjustment |
-|---|---:|---:|---:|---:|
-| Warmup | 8–12 minutes | 10–15 minutes | 12–18 minutes | Add one primer |
-| High-intensity work | 12–25% | 25–40% | 40–55% | +5–10% of work time |
-| Peak FTP target | 95–105% | 105–115% | 115–125% | +3–5 percentage points |
-| Recovery ratio | 1:1 or higher | 1:1 | 1:2 recovery/work | 10–20% less recovery only when structure permits |
-| Repeat count | 1–3 | 3–5 | 5–8 | Add one repeat maximum |
-| Cadence | Stable | Type-specific | Type-specific with purposeful transitions | Permit a controlled low/high-RPM split |
+There are seven exact-40-minute HIIT records in the corpus, but one has no
+usable positive-duration interval and is excluded. The 40-minute HIIT template
+retains six representative source IDs. There are no exact-60-minute records of
+any type. Nearby usable records must not be presented as exact-60 evidence.
 
-Rules:
+Source workouts do not carry a reliable easy/medium/hard label. Therefore:
 
-1. Never begin a hard or advanced workout at full main-set intensity.
-2. Use a progressive warmup, activation, main set, peak, taper/recovery, and cooldown.
-3. Keep rider FTP stable across easy, medium, and hard requests.
-4. Use intensity ranges rather than a single percentage.
-5. Add difficulty by repeat count or work duration before raising the FTP peak.
-6. Protect recovery after the highest efforts.
-7. Apply an even stronger hard/advanced policy only to workout types that support it:
-   - HIIT: repeated high-intensity efforts
-   - VO2max: shorter controlled aerobic peaks
-   - Power: lower-RPM force efforts
-   - Cadence: deliberate fast/slow cadence drills
-   - Sweet Spot: sustained threshold blocks
-   - Zone 2: remain predominantly stable and long even under hard rider settings
+- source-data-derived: record counts, exact-duration availability, and
+  representative template source IDs;
+- chosen for trainer review: policy constants, block counts, peak RPE, and
+  recovery floors;
+- assumption: one easier reset after each 15 minutes of cumulative hard work.
+
+Representative block structures may be selected as a class. Position-by-position
+averaging remains prohibited because it can invent a structure found in no
+source workout.
+
+### Stored Difficulty Metrics
+
+The planner stores these measurable fields for each difficulty:
+
+- `total_high_intensity_seconds`, counting hard work at RPE 8 or above;
+- `main_set_high_intensity_share`;
+- `peak_rpe`;
+- `hard_block_count`;
+- `recovery_seconds_per_work_second`.
+
+Every hard policy value is a **hypothesis** until post-workout feedback reports
+`too easy`, `just right`, or `too hard`. The current source corpus cannot
+validate perceived difficulty.
+
+For the same type and duration, hard must have more high-intensity seconds, a
+higher peak RPE, and `recovery_seconds_per_work_second <= medium`. Ties fail
+validation. High-intensity time is also strictly increasing for each hard type:
+20 minutes < 30 minutes < 40 minutes < 60 minutes.
+
+### Hard Targets (Chosen for Trainer Review)
+
+| Workout type | 20 min | 30 min | 40 min | 60 min | Peak RPE | Recovery/work floor |
+|---|---:|---:|---:|---:|---:|---:|
+| HIIT | 8 min | 12 min | 16 min | 25 min | 9.0 | 0.40 |
+| VO2max | 8 min | 12 min | 16 min | 25 min | 9.0 | 0.50 |
+| Sweet Spot | 8 min | 12 min | 16 min | 25 min | 8.5 | 0.25 |
+| Power | 5 min | 7 min | 10 min | 16 min | 9.5 | 1.00 |
+| Cadence | 4 min | 6 min | 9 min | 14 min | 8.5 | 0.50 |
+| Zone 2 | 4 min | 6 min | 9 min | 14 min | 8.0 | 0.15 |
+
+The hard high-intensity totals are bounded exposure targets, not ceilings to
+inflate by adding more intervals. The recovery/work values are type-specific
+review choices, never optimizer outputs. Every recovery segment is at least 30
+seconds.
+
+### Long-Ride Rules (40–60 Minutes)
+
+1. Split the work into two main sets and insert a recovery/reset before adding
+   repeats.
+2. Put the peak in the last third of the main work.
+3. Follow the peak with at least five minutes of decreasing effort before
+   cooldown.
+4. Use a type- and duration-specific cumulative high-intensity cap.
+5. For rides over 30 minutes, add an easier reset after each 15 minutes of
+   cumulative hard work. **Trainer-review assumption; not a validated fact.**
+6. Label all 60-minute hard structures as extrapolated and label 40-minute hard
+   structures as extrapolated except HIIT.
+
+### Warmup and Recovery
+
+Chosen-for-review hard warmup durations are 4.5, 5.5, 6.5, and 8 minutes at 20,
+30, 40, and 60 minutes. They scale with duration, are capped at eight minutes,
+include an aerobic build and primer, and remain below main-set intensity.
+
+The peak must be followed by an easy segment of at least 30 seconds. For 40–
+60 minutes, the complete decreasing-effort phase is at least five minutes.
+Every recovery block has a 30-second floor.
+
+### Policy Diff
+
+| Difficulty | Old policy | New policy | Evidence class |
+|---|---|---|---|
+| Easy | 0.75 work, 1.30 recovery, 0.90 intensity | Unchanged | Existing implementation baseline |
+| Medium | 1.00 work, 1.00 recovery, 1.00 intensity | Unchanged | Existing implementation baseline |
+| Hard, all types/durations | 1.15 work, 0.82 recovery, 1.07 intensity, then repeat allocation | Explicit type/duration high-intensity caps, peak RPE, block counts, reset and recovery floors above | Chosen for review; hypothesis |
+
+At 40–60 minutes, the old planner added scaled repeats to one repeated set and
+placed the peak in the final repetition. The new hard planner creates two main
+sets, an intervening reset, a last-third peak, and a post-peak decrease. At
+20–30 minutes, it uses the same explicit targets without the long-ride two-set
+rule. Easy and medium segment output remains unchanged.
+
+Measured old-hard values below use the pre-change planner with representative
+type fixtures. They are implementation baselines, not source-workout evidence.
+Each cell is high-intensity minutes / peak RPE / recovery per work.
+
+| Type | 20 min old -> new | 30 min old -> new | 40 min old -> new | 60 min old -> new |
+|---|---|---|---|---|
+| HIIT | 7.00 / 8.5 / 0.881 -> 8 / 9.0 / 0.40 | 11.25 / 8.5 / 0.867 -> 12 / 9.0 / 0.40 | 15.00 / 8.5 / 0.889 -> 16 / 9.0 / 0.40 | 25.83 / 8.5 / 0.871 -> 25 / 9.0 / 0.40 |
+| VO2max | 7.67 / 8.5 / 0.717 -> 8 / 9.0 / 0.50 | 12.33 / 8.5 / 0.703 -> 12 / 9.0 / 0.50 | 16.67 / 8.5 / 0.725 -> 16 / 9.0 / 0.50 | 28.00 / 8.5 / 0.708 -> 25 / 9.0 / 0.50 |
+| Sweet Spot | 0.00 / 7.0 / 0.270 -> 8 / 8.5 / 0.25 | 0.00 / 7.0 / 0.266 -> 12 / 8.5 / 0.25 | 0.00 / 7.0 / 0.267 -> 16 / 8.5 / 0.25 | 0.00 / 7.0 / 0.263 -> 25 / 8.5 / 0.25 |
+| Power | 3.50 / 9.5 / 2.810 -> 5 / 10.0 / 1.00 | 5.83 / 9.5 / 2.600 -> 7 / 10.0 / 1.00 | 7.50 / 9.5 / 2.778 -> 10 / 10.0 / 1.00 | 13.33 / 9.5 / 2.625 -> 16 / 10.0 / 1.00 |
+| Cadence | 0.00 / 5.5 / 0.739 -> 4 / 8.5 / 0.50 | 0.00 / 5.5 / 0.714 -> 6 / 8.5 / 0.50 | 0.00 / 5.5 / 0.700 -> 9 / 8.5 / 0.50 | 0.00 / 5.5 / 0.706 -> 14 / 8.5 / 0.50 |
+| Zone 2 | 0.00 / 5.0 / 0.152 -> 4 / 8.0 / 0.15-0.17 | 0.00 / 5.0 / 0.155 -> 6 / 8.0 / 0.15 | 0.00 / 5.0 / 0.152 -> 9 / 8.0 / 0.15-0.16 | 0.00 / 5.0 / 0.150 -> 14 / 8.0 / 0.15 |
+
+The five-second rounding can put actual ratio slightly above the chosen floor.
+That rounded value is still below the measured medium baseline for each
+type/duration. A ratio below the chosen floor fails.
+
+### Shared Changes
+
+The only changes applied across difficulty levels are:
+
+1. `difficulty_metrics` metadata is stored for easy, medium, and hard so the
+   policy can be measured consistently. This does not change their intervals.
+2. The workout profile UI now labels relative-intensity values as relative
+   effort rather than a physiological threshold.
+3. The backend persists the same generated metrics in workout metadata.
+4. Runtime template loading no longer silently presents a copied 40-minute HIIT
+   template as an exact 60-minute template. The closest-template path remains
+   explicitly labeled as extrapolated and is rejected by the exact generator.
+
+Direct pre-change/post-change comparison verified that every easy and medium
+interval array is identical for all six types at 20, 30, 40, and 60 minutes.
+
+Generated fields and labels must use RPE, training-zone, cadence, and
+relative-intensity terminology only. No physiological baseline value or power
+unit is emitted in generated output or UI.
 
 ### Clean Set Timing
 
@@ -72,14 +183,14 @@ This document explains the current workout-generation pipeline, the main quality
 
 ## Executive Summary
 
-Cyc.ly is currently a **deterministic, template-based cycling workout generator**. It extracts workouts from YouTube data, compresses them into templates, scales a selected template, applies simple FTP and fitness adjustments, validates the result, and serves it through a FastAPI/React application.
+Cyc.ly is currently a **deterministic, template-based cycling workout generator**. It extracts workouts from YouTube data, compresses them into templates, applies cadence and relative-effort policies, validates the result, and serves it through a FastAPI/React application.
 
 The quality problems are not caused by one formula. They appear throughout the pipeline:
 
 - Incomplete and inconsistent extraction
 - Misclassification of workout type
 - Loss of cadence and workout structure during aggregation
-- Confusion between difficulty, fitness, FTP, and perceived effort
+- Confusion between difficulty, fitness, and perceived effort
 - Reuse of unrelated workout structures
 - Weak workout-shape validation
 - Multiple inconsistent template versions
@@ -110,7 +221,7 @@ Templates
     ↓
 Workout scaler
     ↓
-FTP/fitness personalizer
+RPE and cadence personalizer
     ↓
 Validator
     ↓
@@ -175,21 +286,15 @@ This fallback:
 
 Remove automatic synthetic generation from normal operation. Display a generation error and retry action. If fallback/demo mode remains, label it unmistakably.
 
-## Critical: Easy/Medium/Hard Also Changes FTP
+## Critical: Difficulty Must Not Change Rider Physiology
 
-The frontend currently maps:
-
-```text
-easy   → beginner     → 180 W FTP
-medium → intermediate → 240 W FTP
-hard   → advanced     → 290 W FTP
-```
-
-This means difficulty changes both the workout and the rider's inferred ability.
+Difficulty must change the planned workout, not infer or rewrite a rider's
+physical capability.
 
 ### Recommendation
 
-Store or request the user's FTP independently. Difficulty should change workout load, interval length, or recovery, but not the rider's physiology.
+Keep difficulty as a workout-load selection. Rider fitness remains a separate
+profile concern and generated fields use RPE, cadence, and training zone.
 
 ## Critical: Hard Difficulty Does Not Guarantee a Proper Warmup
 
@@ -258,14 +363,16 @@ Model cadence per block, with:
 
 Missing cadence must remain `null`, not `0`.
 
-## High: Perceived Effort Is Treated as FTP Percentage
+## High: Perceived Effort Is Misrepresented as Physiological Output
 
-Source data commonly contains values such as `6/10` or `8/10`. These are perceived effort or instructor intensity, not reliable FTP fractions.
+Source data commonly contains values such as `6/10` or `8/10`. These are
+perceived-effort or instructor-intensity values and must remain separate from
+physiological targets.
 
 The current conversion is effectively:
 
 ```text
-effort / 10 × FTP × fitness multiplier
+Do not convert subjective effort into a fabricated physiological value.
 ```
 
 ### Recommendation
@@ -274,8 +381,8 @@ Separate these concepts:
 
 - `rpe`: subjective effort
 - `training_zone`: physiological category
-- `target_ftp_percent`: intended power range
-- `target_watts`: calculated range for a rider
+- `target_intensity_percent_min`: relative effort range, when needed
+- `target_intensity_percent_max`: relative effort range, when needed
 - `power_source`: explicit or inferred
 
 ## High: Workout Types Do Not Have Distinct Generators
@@ -465,7 +572,7 @@ It does not check:
 - Cooldown presence
 - Easy/medium/hard separation
 - Type-specific structure
-- FTP target validity
+- Relative-intensity target validity
 - Cadence stability
 - Estimated training load
 
@@ -491,7 +598,7 @@ Add:
 - Golden fixtures
 - Corpus parser tests
 - Misclassification regressions
-- User FTP stability tests
+- Difficulty/profile separation tests
 - Warmup and peak tests
 - Cadence progression tests
 - Template migration tests
@@ -509,10 +616,8 @@ A canonical generated segment should include:
   "duration_seconds": 60,
   "rpe": 8,
   "training_zone": "VO2max",
-  "target_ftp_percent_min": 105,
-  "target_ftp_percent_max": 115,
-  "target_watts_min": 252,
-  "target_watts_max": 276,
+  "target_intensity_percent_min": 105,
+  "target_intensity_percent_max": 115,
   "cadence_rpm_min": 90,
   "cadence_rpm_max": 100,
   "recovery_after_seconds": 90,
@@ -623,7 +728,7 @@ Stop flattening workout structure into medians.
    - Cooldown
 2. Represent repeated sets as blocks.
 3. Add cadence range per block.
-4. Add FTP target range per block.
+4. Add an RPE and relative-intensity range per block.
 5. Add RPE per block.
 6. Store source workout IDs and confidence.
 7. Record representative structure rather than arbitrary positional medians.
@@ -669,20 +774,18 @@ Make difficulty independent of physiology.
 
 ### Work
 
-1. Replace hardcoded FTP by difficulty.
-2. Store or collect a stable user FTP.
-3. Keep fitness profile separate from today's requested difficulty.
-4. Introduce difficulty policies controlling:
+1. Keep fitness profile separate from today's requested difficulty.
+2. Introduce difficulty policies controlling:
    - Total work time
    - Recovery ratio
    - Peak intensity
    - Repeat count
    - Expected load
-5. Calculate output load for each difficulty.
+3. Calculate output load for each difficulty.
 
 ### Acceptance Criteria
 
-- FTP remains constant when only difficulty changes.
+- Rider-profile values remain unchanged when only difficulty changes.
 - Easy, medium, and hard estimated load is monotonic.
 - Difficulty changes workout demand without fabricating a new rider capability.
 
@@ -748,7 +851,7 @@ Make workout type determine actual structure.
 4. Define type-specific:
    - Work duration ranges
    - Recovery ratio
-   - FTP targets
+   - RPE targets
    - Cadence targets
    - Repeat ranges
    - Peak behavior
@@ -760,27 +863,25 @@ Make workout type determine actual structure.
 - Cadence and Zone 2 produce visibly different rides.
 - The generated title/type predicts its internal structure.
 
-## Phase 8: Implement a Power Model
+## Phase 8: Implement a Relative-Effort Model
 
 ### Objective
 
-Translate subjective effort into explainable FTP target ranges.
+Translate workout intent into explainable RPE and training-zone ranges.
 
 ### Work
 
 1. Define mapping tables by workout type and training zone.
-2. Prefer explicit FTP percentages when available.
-3. Preserve RPE separately.
-4. Use target ranges instead of a single percentage.
-5. Calculate target watts for the user's FTP.
-6. Add estimated normalized power and intensity factor.
-7. Record whether values are source-derived or inferred.
+2. Preserve RPE separately from training zone.
+3. Use target ranges instead of a single relative value.
+4. Add estimated load and intensity factor.
+5. Record whether values are source-derived or inferred.
 
 ### Acceptance Criteria
 
-- `8/10` is not automatically treated as exactly 80% FTP.
-- Power targets are explainable.
-- UI terminology distinguishes RPE, FTP, watts, and display zone.
+- `8/10` remains an RPE/instructor score, not a physiological percentage.
+- Relative targets are explainable.
+- UI terminology distinguishes RPE, training zone, cadence, and display zone.
 
 ## Phase 9: Implement Cadence Policies
 
@@ -820,7 +921,7 @@ Validate workout quality, not only data shape.
 
 #### Safety
 
-- Realistic FTP and watt ranges
+- Realistic RPE and relative-intensity ranges
 - Realistic cadence
 - Adequate recovery after high effort
 - Cooldown duration
@@ -862,15 +963,14 @@ Display and persist the concepts the generator actually uses.
 
 ### Work
 
-1. Add a stable rider FTP field.
-2. Display current target watts and cadence range.
-3. Display named workout phase.
-4. Add a pre-start workout overview.
-5. Show source confidence or inferred targets.
-6. Add clear network and generation errors.
-7. Persist pause, skip, completion, and abandonment events.
-8. Use environment variables for API configuration.
-9. Remove success-shaped fallback output.
+1. Display current RPE, training zone, and cadence range.
+2. Display named workout phase.
+3. Add a pre-start workout overview.
+4. Show source confidence or inferred targets.
+5. Add clear network and generation errors.
+6. Persist pause, skip, completion, and abandonment events.
+7. Use environment variables for API configuration.
+8. Remove success-shaped fallback output.
 
 ### Acceptance Criteria
 
@@ -919,10 +1019,10 @@ Tune validated workouts using real user behavior.
 3. Better extraction and classification
 4. Canonical block schema
 5. Single versioned template source
-6. FTP/profile/difficulty separation
+6. Profile/difficulty separation
 7. Macro workout arcs
 8. Type-specific planners
-9. Power model
+9. Relative-effort model
 10. Cadence model
 11. Strong validation
 12. UI/API contract
@@ -964,7 +1064,7 @@ This sequence matters. Rewriting the scaler before fixing source meaning and tem
 If only one implementation iteration is available, complete the following:
 
 1. Remove silent frontend fallback.
-2. Keep FTP fixed across difficulty.
+2. Keep rider-profile values independent of difficulty.
 3. Require a progressive warmup.
 4. Require a relative peak for easy workouts.
 5. Reject zero-duration intervals.

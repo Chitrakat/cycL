@@ -225,6 +225,7 @@ class WorkoutService:
                     "target_duration_seconds": generated_data.get("target_duration_seconds"),
                     "actual_duration_seconds": generated_data.get("actual_duration_seconds"),
                     "estimated_training_load": generated_data.get("estimated_training_load"),
+                    "difficulty_metrics": generated_data.get("difficulty_metrics"),
                     "difficulty": generated_data.get("difficulty"),
                 },
                 created_at=datetime.now(timezone.utc).replace(tzinfo=None),
